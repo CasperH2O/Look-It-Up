@@ -17,13 +17,13 @@ test('a long question is cut after a whole word, a single long word hard', () =>
 });
 test('the launch slot, with the words as they were heard when they can be found', () => {
   const launch = (text, question) => fromLaunch({ asr: { text }, nlu: { entities: question === undefined ? {} : { question } } });
-  assert.equal(launch('Hey Jibo, look it up online, who is the king of Spain?', 'who is the king of spain'), 'who is the king of Spain?');
-  assert.equal(launch("look it up on the internet what's new please", 'whats new'), "what's new");
+  assert.equal(launch('Hey Jibo, search online for who is the king of Spain?', 'who is the king of spain'), 'who is the king of Spain?');
+  assert.equal(launch("search the internet for what's new please", 'whats new'), "what's new");
   assert.equal(launch('search for the king of Spain', 'the king of spain'), 'the king of Spain');
   assert.equal(launch('Search online for pancakes, please.', 'pancakes'), 'pancakes');
-  assert.equal(launch('look up online who sings "search for me"', 'x'), 'who sings "search for me"');
+  assert.equal(launch('search on the internet for who sings "search for me"', 'x'), 'who sings "search for me"');
   assert.equal(launch('', 'who is the king of spain'), 'who is the king of spain');
-  assert.equal(launch('look it up online'), '');
+  assert.equal(launch('search online'), '');
   // Another skill that opens this one passes the question without a heard sentence.
   assert.equal(fromLaunch({ asr: { text: '', confidence: 1 }, nlu: { intent: 'menu', entities: { domain: '@be/look-it-up', question: 'Wie is de koning van Nederland?' } } }),
     'Wie is de koning van Nederland?');

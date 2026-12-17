@@ -25,7 +25,7 @@ test('an answer: cut for speech, marked as untrusted data, with its source hosts
   const { api, sent } = setup();
   assert.deepEqual(await api.ask({ question: 'who?' }), { ok: true, answer: 'Felipe VI.', hosts: ['example.org'], untrusted: true, notice: null });
   assert.equal(sent[0].language, 'en');
-  assert.ok(sent[0].message.endsWith('Question: who?'));
+  assert.match(sent[0].message, /\n\nQuestion: who\?\n\n/);
 });
 test('without a key nothing is sent', async () => {
   const { api, sent } = setup({ settings: { apiKey: '' } });
@@ -48,7 +48,7 @@ test('the question is cleaned and an empty one is not sent', async () => {
   assert.equal((await api.ask({ question: ' \u0000 ' })).problem, 'no-question');
   assert.equal((await api.ask()).problem, 'no-question');
   await api.ask({ question: 'who\n' + 'x '.repeat(400), language: 'fr' });
-  assert.ok(sent[0].message.split('Question: ')[1].length <= 300);
+  assert.ok(sent[0].message.split('Question: ')[1].split('\n')[0].length <= 300);
   assert.equal(sent[0].language, 'fr');
   assert.match(sent[0].message, /^Answer in French,/);
   await api.ask({ question: 'who', language: 'xx' });

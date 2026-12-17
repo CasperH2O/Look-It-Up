@@ -15,7 +15,7 @@ function clean(text) {
 }
 
 // The manifest's phrases that take a question, as they are heard.
-var PHRASE = /\b(?:look it up (?:online|on the internet)|look up online|search online for|search for)[\s,.:]+(.+)$/i;
+var PHRASE = /\bsearch (?:online |(?:on )?the internet )?for[\s,.:]+(.+)$/i;
 // The question said with the launch phrase, or ''. The slot has lost its capitals and punctuation,
 // so what was heard is preferred when the phrase is found in it.
 function fromLaunch(result) {

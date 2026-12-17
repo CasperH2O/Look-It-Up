@@ -35,18 +35,19 @@ test('never longer than the cap, also with one endless sentence', () => {
 test('nothing is left that Jibo\'s speech would read as markup', () => {
   assert.equal(lines.plain('AT&T says 3 < 4, <b>5 > 4</b> {x} [y].'), 'AT and T says 3 less than 4, 5 more than 4 x y.');
 });
-test('the instruction asks for a brief answer and for doubt, and ends with the question', () => {
+test('the instruction asks for a brief answer and for doubt, and holds the question', () => {
   const message = lines.withInstruction('who?');
   assert.match(message, /one or two short sentences/);
   assert.match(message, /not sure, say so/);
   assert.match(message, /symbols written as words/);
-  assert.ok(message.endsWith('Question: who?'));
+  assert.match(message, /\n\nQuestion: who\?\n\n/);
 });
-test('the instruction names the language of the answer, whatever the question is in', () => {
+test('the instruction names the language of the answer before and after the question, whatever the question is in', () => {
   assert.match(lines.withInstruction('Wie is de koning?', 'en'), /^Answer in English, whatever the language of the question, /);
-  assert.match(lines.withInstruction('who?', 'nl'), /^Answer in Dutch,/);
-  assert.match(lines.withInstruction('who?', 'fr'), /^Answer in French,/);
-  assert.match(lines.withInstruction('who?'), /^Answer in English,/);
+  assert.match(lines.withInstruction('Wie is de koning?', 'en'), /Write the whole answer in English\.$/);
+  assert.match(lines.withInstruction('who?', 'nl'), /^Answer in Dutch,[^]*in Dutch\.$/);
+  assert.match(lines.withInstruction('who?', 'fr'), /^Answer in French,[^]*in French\.$/);
+  assert.match(lines.withInstruction('who?'), /^Answer in English,[^]*in English\.$/);
 });
 test('every problem has a title, text, spoken line and a ring colour', () => {
   for (const [name, p] of Object.entries(lines.PROBLEMS)) {

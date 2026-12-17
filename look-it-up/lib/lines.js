@@ -31,10 +31,12 @@ var NOTICES = {
 
 var LANGUAGE = {en: 'English', nl: 'Dutch', fr: 'French'};
 // Brave accepts one user message and no system prompt, so the wish for a short answer goes with
-// the question. It names the language, because Brave otherwise answers in the question's own.
+// the question. It names the language before and after it: Brave otherwise answers some questions in
+// their own language.
 function withInstruction(question, language) {
-    return 'Answer in ' + (LANGUAGE[language] || LANGUAGE.en) + ', whatever the language of the question, in one or two short sentences that sound natural when read aloud: no lists, no links, no formatting, units and symbols written as words. ' +
-        'If the sources disagree or you are not sure, say so briefly.\n\nQuestion: ' + question;
+    var name = LANGUAGE[language] || LANGUAGE.en;
+    return 'Answer in ' + name + ', whatever the language of the question, in one or two short sentences that sound natural when read aloud: no lists, no links, no formatting, units and symbols written as words. ' +
+        'If the sources disagree or you are not sure, say so briefly.\n\nQuestion: ' + question + '\n\nWrite the whole answer in ' + name + '.';
 }
 
 var SENTENCES = 3;              // spoken at most

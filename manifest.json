@@ -1,19 +1,19 @@
 {
   "name": "Look It Up",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "supported": "3.2.0",
   "type": "skill",
   "themes": false,
   "buttonColor": "#25F2FB #107799",
   "permissions": ["microphone", "background"],
   "phrases": [
-    "look it up online",
-    "look it up online {question}",
-    "look it up on the internet",
-    "look it up on the internet {question}",
-    "look up online {question}",
+    "search for {question}",
+    "search online",
     "search online for {question}",
-    "search for {question}"
+    "search the internet",
+    "search the internet for {question}",
+    "search on the internet",
+    "search on the internet for {question}"
   ],
   "settings": [
     { "id": "apiKey", "type": "text", "label": "Brave API key", "default": "", "maxLength": 200,

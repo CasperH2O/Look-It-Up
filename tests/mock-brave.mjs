@@ -29,7 +29,7 @@ export function startMock({ port = 0, cost = 0.05357, slowMs = 4000 } = {}) {
     if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
     req.on('data', (chunk) => { body += chunk; });
     req.on('end', async () => {
-      const json = JSON.parse(body), question = json.messages[0].content.split('Question: ').pop();
+      const json = JSON.parse(body), question = json.messages[0].content.split('Question: ').pop().split('\n')[0];
       requests.push({ headers: req.headers, body: json, question, closed: false });
       const entry = requests[requests.length - 1];
       res.on('close', () => { entry.closed = !res.writableFinished; });
