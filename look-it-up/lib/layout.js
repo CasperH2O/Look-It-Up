@@ -19,12 +19,13 @@ var gradient = {
 var font = {title: 'Proxima Nova Soft', body: 'Proxima Nova Light'};   // typography.families
 
 var screen = {width: 1280, height: 720, edge: 52};      // the outer 52 px are darkened
-// PROPOSED: the earth and what moves around it, in pixels; `turnMs` is one turn of the earth.
-var earth = {x: 640, y: 270, r: 170, rest: 0.2};
-var searching = {turnMs: 4000, lensR: 92, zoom: 1.45, sweepX: 140, sweepY: 42, lift: 6};
-var speaking = {turnMs: 4800, ringMs: 2400, from: 182, grow: 120};
+// PROPOSED: the earth and what moves around it, in pixels. `turnMs` is one turn of the earth, `sweepMs`
+// one round of the glass. `rest` and `rot` say what faces us, in turns: 0 is Greenwich, 0.2 is 72 west.
+var earth = {x: 640, y: 270, r: 170, rest: 0.96};
+var searching = {turnMs: 6000, sweepMs: 4000, lensR: 92, zoom: 1.45, sweepX: 140, sweepY: 42, lift: 6};
+var speaking = {turnMs: 7500, ringMs: 2400, from: 182, grow: 120};
 var listening = {ringMs: 3000, from: 285, shrink: 115};
-var problem = {y: 215, r: 105, ringR: 128, rot: 0.15, dim: 0.6, pulseMs: 4000};
+var problem = {y: 215, r: 105, ringR: 128, rot: 0.22, dim: 0.6, pulseMs: 4000};
 
 // Text blocks are centred on x, y; `line` is the line height.
 var question = {x: 640, y: 580, size: 45, width: 1120, line: 54, lines: 3};     // typography body size

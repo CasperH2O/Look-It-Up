@@ -1,21 +1,12 @@
 'use strict';
 // The pictures of the earth, the magnifying glass and the rings, each painted once on a 2D canvas
 // and used as a PIXI texture (PIXI 4 draws smooth shapes poorly on the robot). Nothing here moves.
-var layout = require('./layout');
+var layout = require('./layout'), world = require('./world');
 
 var SCALE = 1.5;                // the glass enlarges the earth, so it is painted larger than shown
-var PERIOD = 3.2;               // the map repeats after this many earth radii
-var DOT_STEP = 13, DOT_R = 3.7; // the map's dots, in pixels of the earth on the screen
+var PERIOD = 4;                 // the map goes round in this many earth radii: half of it faces us
+var DOT = 0.29, LAND = 0.8;     // radius of a dot and of the faint land around it, in dot distances
 var TAU = Math.PI * 2;
-
-// Continents in units of the earth's radius, for canvas paths: [start, then quadratic curves].
-var CONTINENTS = [
-    [[-1.3, -0.4], [-1.0, -0.8, -0.5, -0.6], [-0.3, -0.2, -0.6, 0.1], [-0.9, 0.5, -1.1, 0.2], [-1.4, 0, -1.3, -0.4]],
-    [[-0.1, -0.7], [0.3, -0.9, 0.6, -0.5], [0.5, -0.1, 0.7, 0.3], [0.4, 0.8, 0.1, 0.5], [-0.1, 0.1, -0.2, -0.2], [-0.3, -0.5, -0.1, -0.7]],
-    [[0.9, -0.3], [1.2, -0.5, 1.4, -0.2], [1.3, 0.3, 1.0, 0.4], [0.8, 0.1, 0.9, -0.3]],
-    [[-0.5, 0.55], [-0.2, 0.45, 0, 0.65], [-0.2, 0.85, -0.5, 0.75], [-0.5, 0.65, -0.5, 0.55]],
-    [[0.3, -0.95], [0.6, -1, 0.8, -0.8], [0.5, -0.7, 0.3, -0.95]]
-];
 
 module.exports = function createArt(PIXI, document) {
     var textures = [];
@@ -70,25 +61,24 @@ module.exports = function createArt(PIXI, document) {
                 ctx.restore();
             });
         },
-        // One period of the map: continents filled faintly and covered in dots.
+        // The whole world once: its land filled faintly and covered in dots.
         map: function () {
+            var step = PERIOD * R / world[0].length;
             return paint(PERIOD * R, 2 * R, SCALE, function (ctx) {
-                CONTINENTS.forEach(function (shape) {
-                    ctx.save();
+                function dots(r, fill, alpha) {
+                    ctx.globalAlpha = alpha; ctx.fillStyle = fill;
                     ctx.beginPath();
-                    ctx.moveTo(shape[0][0] * R, shape[0][1] * R);
-                    shape.slice(1).forEach(function (c) { ctx.quadraticCurveTo(c[0] * R, c[1] * R, c[2] * R, c[3] * R); });
-                    ctx.closePath();
-                    ctx.globalAlpha = 0.5; ctx.fillStyle = layout.gradient.blue[0]; ctx.fill();
-                    ctx.clip();
-                    ctx.globalAlpha = 1; ctx.fillStyle = '#2BEFDC';
-                    for (var x = -21 * DOT_STEP; x < PERIOD * R / 2; x += DOT_STEP) {
-                        for (var y = -14 * DOT_STEP; y < R; y += DOT_STEP) {
-                            ctx.beginPath(); ctx.arc(x + DOT_STEP / 2, y + DOT_STEP / 2, DOT_R, 0, TAU); ctx.fill();
+                    world.forEach(function (row, j) {
+                        for (var i = 0; i < row.length; i++) {
+                            if (row[i] !== '#') continue;
+                            var x = (i + 0.5 - row.length / 2) * step, y = (j + 0.5 - world.length / 2) * step;
+                            ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU);
                         }
-                    }
-                    ctx.restore();
-                });
+                    });
+                    ctx.fill();
+                }
+                dots(LAND * step, layout.gradient.blue[0], 0.5);
+                dots(DOT * step, '#2BEFDC', 1);
             });
         },
         // The shadow on the sphere and its bright rim, over everything that turns.

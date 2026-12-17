@@ -56,7 +56,7 @@ module.exports = function createScene(deps) {
                 lines.clear();
                 lines.lineStyle(3, 0x25F2FB, 0.3);
                 for (var k = 0; k < MERIDIANS; k++) {
-                    var width = Math.max(1, E.r * Math.abs(Math.cos(Math.PI * (k / MERIDIANS + rot))));
+                    var width = Math.max(1, E.r * Math.abs(Math.cos(Math.PI * k / MERIDIANS + TAU * rot)));
                     lines.drawEllipse(0, 0, width, E.r);
                 }
             }
@@ -142,7 +142,7 @@ module.exports = function createScene(deps) {
         });
     }
     function drawLens(t) {
-        var p = t / S.turnMs;
+        var p = t / S.sweepMs;
         var x = S.sweepX * Math.sin(TAU * p), y = S.sweepY * Math.sin(TAU * 2 * p + 0.6) - S.lift;
         lens.position.set(E.x + x, E.y + y);
         enlarged.all.position.set(-x * S.zoom, -y * S.zoom);

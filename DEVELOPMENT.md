@@ -28,7 +28,8 @@ tools run on a current Node.
 |---|---|
 | `manifest.json`, `icon.png`, `banner.png` | the store entry: permissions, launch phrases, settings |
 | `look-it-up/index.js`, `lib/screen.js` | the skill: open, ask, search, speak, close |
-| `look-it-up/background.js` | publishes the service when Jibo starts |
+| `look-it-up/background.js` | publishes the service when Jibo starts, if "Run all the time" is on |
+| `look-it-up/lib/instance.js` | the service with its real parts, for the background script or the screen |
 | `look-it-up/lib/service.js` | one question in, one result out: key, limits, cache, one request at a time |
 | `look-it-up/lib/brave.js` | the request to Brave and its streamed answer |
 | `look-it-up/lib/budget.js` | questions per day and cost per month, in one small file |
@@ -36,9 +37,9 @@ tools run on a current Node.
 | `look-it-up/lib/day.js` | today's date where Jibo lives |
 | `look-it-up/lib/listen.js` | hears one question |
 | `look-it-up/lib/question.js`, `lib/lines.js` | the question's and answer's text, and everything Jibo says |
-| `look-it-up/lib/scene.js`, `lib/art.js`, `lib/layout.js` | the moving picture, its painted parts, and positions and colours |
+| `look-it-up/lib/scene.js`, `lib/art.js`, `lib/world.js`, `lib/layout.js` | the moving picture, its painted parts, the map of the earth, and positions and colours |
 | `tests/mock-brave.mjs` | a stand-in for Brave's API |
-| `tools/` | packaging and the icon (not shipped) |
+| `tools/` | packaging, the icon and the map of the earth (not shipped) |
 
 ## The service
 
@@ -49,8 +50,9 @@ once, shows the question as given, answers in English and closes:
 this.redirect('@be/look-it-up', {nlu: {intent: 'menu', entities: {question: 'Who is the king of Spain?'}}, match: {skipSurprises: true}});
 ```
 
-To get the answer as text, without the screen, call the same code through a global object. Look it
-up at every call, because an update of Look It Up replaces it, and check that it is there.
+To get the answer as text, without the screen, call the same code through a global object. It is there
+only when the owner switched on "Run all the time" in Look It Up's settings and restarted Jibo; without
+it, open the skill as above. Look it up at every call, because an update of Look It Up replaces it.
 
 ```js
 const service = global.lookItUpService;

@@ -6,18 +6,27 @@
 // opening a dead one. An error it hands to Be makes Be reset the whole face, so nothing stays on screen.
 // open() waits for a close that is still running, unless Be closes the skill in the meantime.
 var createLog = require('./log'), createScene = require('./scene'), listen = require('./listen');
-var lines = require('./lines'), fromLaunch = require('./question').fromLaunch, clean = require('./question').clean;
+var createInstance = require('./instance'), lines = require('./lines'), fromLaunch = require('./question').fromLaunch, clean = require('./question').clean;
 
 var CLOSE_MS = 3000;            // our own limit for removing the view, shorter than Be's 5 s force-close
 var SERVICE = 'lookItUpService';
 // A speech that never reports its end: the longest it can take, then we go on.
 var SPEAK_MS = 10000, SPEAK_LETTER_MS = 120;
 
-// deps: {scene, listen, closeMs, speakMs} for tests.
+// deps: {scene, listen, createInstance, closeMs, speakMs} for tests.
 module.exports = function createScreen(jibo, BeSkill, deps) {
     deps = deps || {};
     var makeScene = deps.scene || createScene, listenOnce = deps.listen || listen;
     var closeMs = deps.closeMs || CLOSE_MS, speakMs = deps.speakMs || SPEAK_MS;
+    var makeInstance = deps.createInstance || createInstance, own = null;
+
+    // The service other skills use when it runs (one count of questions, one request at a time), else our
+    // own, kept between openings for its answers of the last minutes.
+    function findService(log) {
+        if (global[SERVICE]) { own = null; return global[SERVICE]; }
+        if (!own) own = makeInstance(jibo, log);
+        return own.api;
+    }
 
     return class LookItUpSkill extends BeSkill {
         constructor() {
@@ -75,11 +84,10 @@ module.exports = function createScreen(jibo, BeSkill, deps) {
 
         // One question from start to end. Each step stops quietly once the skill is closing.
         run(session, question) {
-            var self = this, service = global[SERVICE];
+            var self = this;
             function active() { return self.session === session; }
             Promise.resolve().then(function () {
-                if (!service) throw Error('the service is not running');
-                var problem = service.problem();
+                var service = findService(self.diagnostics), problem = service.problem();
                 if (problem) return self.explain(session, problem);
                 return Promise.resolve(question || self.hear(session)).then(function (asked) {
                     return asked && active() ? self.answer(session, service, asked) : null;

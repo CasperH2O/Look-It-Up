@@ -38,6 +38,7 @@ Every question is a paid request on your own Brave account, about 5 cents. Brave
 - Answers are written by Brave's AI from web pages. They can be wrong or out of date, so check anything important.
 - Now and then Brave gives an answer without a source. Jibo then says so before the answer. Asking again can bring one with a source, and counts as a new question.
 - **Safe search** is on and keeps adult results out. You can switch it off in Settings.
+- **Run all the time** is off. Switch it on in Settings only if another skill asks for it, and restart Jibo: that skill can then look something up without opening Look It Up.
 - Jibo asks and answers in English, also when another skill passes on a question in another language.
 
 ## Privacy
@@ -50,13 +51,13 @@ Every question is a paid request on your own Brave account, about 5 cents. Brave
 ## Permissions
 
 - **Microphone:** to hear your question after "What do you want to know?".
-- **Background:** to let other skills on Jibo look something up too. It does nothing until it is asked.
+- **Background:** only for the setting **Run all the time**. BEacon asks for it at the installation, also while that setting is off; then nothing keeps running.
 
 ## For other skills
 
-Another skill can ask a question through Look It Up, with your key and within your daily limit. DEVELOPMENT.md explains how.
+Another skill can ask a question through Look It Up, with your key and within your daily limit. To do that without opening Look It Up it needs **Run all the time**. DEVELOPMENT.md explains how.
 
-Look It Up is not made or endorsed by Brave.
+Look It Up is not made or endorsed by Brave. The map of the earth is made from Natural Earth data.
 
 ## Licence
 

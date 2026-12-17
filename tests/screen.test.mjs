@@ -5,7 +5,7 @@ import { lib, flush, fakeViews, FakeBeSkill } from './helpers.mjs';
 const createScreen = lib('screen'), lines = lib('lines');
 const ANSWER = { ok: true, answer: 'Felipe VI.', hosts: ['x.org'], untrusted: true, notice: null };
 
-function setup({ remove, add, problem = null, result = ANSWER, heard = { text: 'who is the king', failed: false }, silent, stopped, scene = true, noService } = {}) {
+function setup({ remove, add, problem = null, result = ANSWER, heard = { text: 'who is the king', failed: false }, silent, stopped, scene = true, own } = {}) {
   const log = [], views = fakeViews({ remove, add }), hold = {}, hotword = new Set();
   const jibo = { face: { views, tween: { stop() {} } }, jetstream: { events: { hjHeard: { on: (fn) => hotword.add(fn), off: (fn) => hotword.delete(fn) } } }, embodied: { speech: {
     speak(text) { log.push('say ' + text); return silent ? new Promise(() => {}) : Promise.resolve(stopped ? 'STOPPED' : 'SUCCEEDED'); },
@@ -14,15 +14,17 @@ function setup({ remove, add, problem = null, result = ANSWER, heard = { text: '
   const picture = {};
   for (const name of ['listening', 'searching', 'speaking', 'problem']) picture[name] = (value) => log.push(name + ' ' + (value.title || value));
   picture.destroy = () => log.push('picture gone');
-  if (noService) delete global.lookItUpService;
-  else global.lookItUpService = { problem: () => problem, noticeSaid: () => log.push('notice said'), ask(request) {
+  const service = { problem: () => problem, noticeSaid: () => log.push('notice said'), ask(request) {
     log.push(`ask ${request.language} ${request.question}`);
     request.track(() => { log.push('cancel ask'); });
     return result === 'never' ? new Promise(() => {}) : result === 'throws' ? Promise.reject(Error('x')) : Promise.resolve(result);
   } };
+  const made = [], createInstance = () => { made.push(1); if (own === 'throws') throw Error('x'); return { api: service, stop() {} }; };
+  if (own) delete global.lookItUpService;
+  else global.lookItUpService = service;
   const listen = () => ({ cancel: () => log.push('cancel listen'), promise: heard === 'never' ? new Promise((r) => { hold.heard = r; }) : Promise.resolve(heard) });
-  const Skill = createScreen(jibo, FakeBeSkill, { closeMs: 20, speakMs: 20, listen, scene: scene ? () => picture : () => { throw Error('no PIXI'); } });
-  return { skill: new Skill(), views, log, hold, hotword };
+  const Skill = createScreen(jibo, FakeBeSkill, { closeMs: 20, speakMs: 20, listen, createInstance, scene: scene ? () => picture : () => { throw Error('no PIXI'); } });
+  return { skill: new Skill(), views, log, hold, hotword, made, service };
 }
 const close = (skill) => new Promise((resolve) => skill.close(resolve));
 const launch = (question) => ({ asr: { text: '' }, nlu: { entities: { question } } });
@@ -92,8 +94,24 @@ test('interrupted ("Hey Jibo"): nothing more is said or heard, and it closes', a
   assert.equal(answering.log.at(-1), 'say Felipe VI.');
   assert.equal(asking.skill.exits + answering.skill.exits, 2);
 });
+test('without the shared service the screen makes its own, once, and leaves it private', async () => {
+  const { skill, log, made, service } = setup({ own: true });
+  for (let i = 0; i < 2; i++) {
+    skill.open(launch('who'));
+    await flush();
+    await close(skill);
+  }
+  assert.equal(log.filter((line) => line === 'say Felipe VI.').length, 2);
+  assert.equal(made.length, 1);
+  assert.equal('lookItUpService' in global, false);
+  global.lookItUpService = service;
+  skill.open(launch('who'));
+  await flush();
+  await close(skill);
+  assert.equal(made.length, 1, 'the shared one when it is there');
+});
 test('without the service or the picture Jibo still says something and closes', async () => {
-  const none = setup({ noService: true });
+  const none = setup({ own: 'throws' });
   none.skill.open(launch('who'));
   await flush();
   assert.equal(none.log.at(-1), 'say ' + lines.PROBLEMS.unreachable.spoken);

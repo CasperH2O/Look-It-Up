@@ -1,6 +1,6 @@
 {
   "name": "Look It Up",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "supported": "3.2.0",
   "type": "skill",
   "themes": false,
@@ -25,6 +25,8 @@
     { "id": "safeSearch", "type": "boolean", "label": "Safe search", "default": true,
       "description": "Keeps adult results out of Jibo's answers. Best with children at home." },
     { "id": "dailyLimit", "type": "slider", "label": "Questions per day", "min": 1, "max": 100, "step": 1, "default": 5,
-      "description": "About 90 questions a month fit in Brave's free credit, or 3 a day. Jibo tells you when it runs low." }
+      "description": "About 90 questions a month fit in Brave's free credit, or 3 a day. Jibo tells you when it runs low." },
+    { "id": "runAlways", "type": "boolean", "label": "Run all the time", "default": false,
+      "description": "Lets other skills look something up without opening Look It Up. Look It Up works without it. A change counts after Jibo restarts." }
   ]
 }

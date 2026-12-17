@@ -13,6 +13,12 @@ test('every text block stays inside the edge, with all its lines', () => {
     assert.ok(top >= L.screen.edge && top + lines * line <= L.screen.height - L.screen.edge, name);
   }
 });
+test('the land on the earth is a whole map: rows of one length that go round once', () => {
+  const world = lib('world'), dots = world.join('').replace(/[^#]/g, '').length / (world.length * world[0].length);
+  assert.ok(world.every((row) => row.length === world[0].length && /^[#.]+$/.test(row)));
+  assert.equal(world[0].length, 2 * world.length, 'half of it faces us, as wide as it is high');
+  assert.ok(dots > 0.2 && dots < 0.4, 'about 29% of the earth is land');
+});
 test('the earth, the glass and the problem ring stay inside the edge and above the words', () => {
   // The handle ends 1.95 glass radii from the middle, at 45 degrees, and is 0.3 wide.
   const handle = L.searching.lensR * (1.95 * Math.SQRT1_2 + 0.15);

@@ -1,6 +1,6 @@
 'use strict';
-// What Look It Up offers its own screen and other skills. The background script publishes one of
-// these as global.lookItUpService; look it up at every call, because an update replaces it.
+// What Look It Up offers its own screen and, as global.lookItUpService, other skills (background.js).
+// Look that up at every call, because an update replaces it.
 //
 //   service.problem()    -> null, 'no-key' or 'daily-limit': why a question would not be sent now
 //   service.ask({question, language: 'en' | 'nl' | 'fr' (the answer's), track: function (cancel) {}})
@@ -22,7 +22,7 @@ var CACHE_MAX = 20;             // answers
 var CACHE_MS = 5 * 60000;       // Brave's terms allow only transient storage
 
 // options: {version, log, budget, readSettings(), brave (lib/brave.js)}; tests: {cacheMs}.
-// Returns {api, stop}; stop() stays with the background script.
+// Returns {api, stop}; stop() stays with whoever made it.
 module.exports = function createService(options) {
     var log = options.log, budget = options.budget;
     var cache = new Map();      // question key -> {answer, hosts, timer}

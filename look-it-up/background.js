@@ -1,9 +1,9 @@
 'use strict';
-// Runs inside Be from start-up (package.json jibo.background): publishes the service that this
-// skill's screen and other skills call. All skills share Be's one process, so it is one object on
-// `global`. Its name must not be "be" + the skill's name: Be's loader removes globals named so.
-var createService = require('./lib/service'), createBudget = require('./lib/budget'), createLog = require('./lib/log');
-var settings = require('./lib/settings'), brave = require('./lib/brave'), localDay = require('./lib/day');
+// Runs inside Be from start-up (package.json jibo.background). With the setting "Run all the time" on it
+// publishes the service for other skills; with it off it does nothing, and only the screen looks things
+// up. All skills share Be's one process, so the service is one object on `global`. Its name must not be
+// "be" + the skill's name: Be's loader removes globals named so.
+var createInstance = require('./lib/instance'), createLog = require('./lib/log'), settings = require('./lib/settings');
 
 var NAME = 'lookItUpService';
 var service = null;
@@ -21,11 +21,15 @@ function logger(api) {
     return createLog(api && api.log);
 }
 
-exports.start = function (api) {
+// readSettings: for tests.
+exports.start = function (api, readSettings) {
     var log = logger(api);
     if (service) exports.stop();
-    service = createService({version: require('./package.json').version, log: log, brave: brave,
-        budget: createBudget({today: function () { return localDay(sdk()); }, log: log}), readSettings: function () { return settings.read(); }});
+    if (!(readSettings || settings.read)().runAlways) {
+        log.info('"Run all the time" is off: no service for other skills');
+        return;
+    }
+    service = createInstance(sdk(), log);
     global[NAME] = service.api;
     log.info('service ready, version', service.api.version);
 };
