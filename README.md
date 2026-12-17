@@ -41,7 +41,7 @@ Every question is a paid request on your own Brave account, about 5 cents. Brave
 
 - Answers are written by Brave's AI from web pages. They can be wrong or out of date, so check anything important.
 - **Safe search** is on and keeps adult results out. You can switch it off in Settings.
-- Jibo asks and answers in English.
+- Jibo asks and answers in English, also when another skill passes on a question in another language.
 
 ## Privacy
 

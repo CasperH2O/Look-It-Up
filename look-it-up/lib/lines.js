@@ -29,10 +29,11 @@ var NOTICES = {
     used: 'By the way, this month\'s free search credit is used up, so more searches may cost money.'
 };
 
+var LANGUAGE = {en: 'English', nl: 'Dutch', fr: 'French'};
 // Brave accepts one user message and no system prompt, so the wish for a short answer goes with
-// the question.
-function withInstruction(question) {
-    return 'Answer in one or two short sentences that sound natural when read aloud: no lists, no links, no formatting, units and symbols written as words. ' +
+// the question. It names the language, because Brave otherwise answers in the question's own.
+function withInstruction(question, language) {
+    return 'Answer in ' + (LANGUAGE[language] || LANGUAGE.en) + ', whatever the language of the question, in one or two short sentences that sound natural when read aloud: no lists, no links, no formatting, units and symbols written as words. ' +
         'If the sources disagree or you are not sure, say so briefly.\n\nQuestion: ' + question;
 }
 

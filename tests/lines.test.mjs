@@ -42,6 +42,12 @@ test('the instruction asks for a brief answer and for doubt, and ends with the q
   assert.match(message, /symbols written as words/);
   assert.ok(message.endsWith('Question: who?'));
 });
+test('the instruction names the language of the answer, whatever the question is in', () => {
+  assert.match(lines.withInstruction('Wie is de koning?', 'en'), /^Answer in English, whatever the language of the question, /);
+  assert.match(lines.withInstruction('who?', 'nl'), /^Answer in Dutch,/);
+  assert.match(lines.withInstruction('who?', 'fr'), /^Answer in French,/);
+  assert.match(lines.withInstruction('who?'), /^Answer in English,/);
+});
 test('every problem has a title, text, spoken line and a ring colour', () => {
   for (const [name, p] of Object.entries(lines.PROBLEMS)) {
     for (const key of ['title', 'body', 'spoken']) assert.ok(p[key] && p[key].length < 130, name + ' ' + key);

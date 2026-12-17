@@ -3,7 +3,7 @@
 // these as global.lookItUpService; look it up at every call, because an update replaces it.
 //
 //   service.problem()    -> null, 'no-key' or 'daily-limit': why a question would not be sent now
-//   service.ask({question, language: 'en' | 'nl' | 'fr', track: function (cancel) {}})
+//   service.ask({question, language: 'en' | 'nl' | 'fr' (the answer's), track: function (cancel) {}})
 //     -> Promise that always resolves:
 //        {ok: true, answer, hosts, untrusted: true, notice}    an answer, at most 420 characters
 //        {ok: false, problem, line}                            why there is none, and words for it
@@ -59,7 +59,7 @@ module.exports = function createService(options) {
     function start(key, question, language, settings) {
         var started = Date.now();
         var current = {key: key, waiting: 0, noticeTaken: false};
-        current.request = options.brave({key: settings.apiKey, message: lines.withInstruction(question), language: language,
+        current.request = options.brave({key: settings.apiKey, message: lines.withInstruction(question, language), language: language,
             safeSearch: settings.safeSearch});
         job = current;
         current.result = current.request.promise.then(function (found) {

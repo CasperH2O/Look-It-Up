@@ -24,6 +24,9 @@ test('the launch slot, with the words as they were heard when they can be found'
   assert.equal(launch('look up online who sings "search for me"', 'x'), 'who sings "search for me"');
   assert.equal(launch('', 'who is the king of spain'), 'who is the king of spain');
   assert.equal(launch('look it up online'), '');
+  // Another skill that opens this one passes the question without a heard sentence.
+  assert.equal(fromLaunch({ asr: { text: '', confidence: 1 }, nlu: { intent: 'menu', entities: { domain: '@be/look-it-up', question: 'Wie is de koning van Nederland?' } } }),
+    'Wie is de koning van Nederland?');
   assert.equal(fromLaunch(undefined), '');
   assert.equal(fromLaunch({ nlu: { intent: 'menu' } }), '');
 });

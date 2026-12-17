@@ -42,8 +42,15 @@ tools run on a current Node.
 
 ## The service
 
-Other skills call the same code through a global object. Look it up at every call, because an update
-of Look It Up replaces it, and check that it is there.
+To let the person see the search and hear the answer, open the skill with the question. It searches at
+once, shows the question as given, answers in English and closes:
+
+```js
+this.redirect('@be/look-it-up', {nlu: {intent: 'menu', entities: {question: 'Who is the king of Spain?'}}, match: {skipSurprises: true}});
+```
+
+To get the answer as text, without the screen, call the same code through a global object. Look it
+up at every call, because an update of Look It Up replaces it, and check that it is there.
 
 ```js
 const service = global.lookItUpService;
@@ -58,8 +65,8 @@ if (service && service.apiVersion === 1) {
 }
 ```
 
-- `ask({question, language, track})` always resolves. `language` is `en`, `nl` or `fr`. `track`, when
-  given, receives a function that gives up on the question.
+- `ask({question, language, track})` always resolves. `language` is that of the answer,
+  `en`, `nl` or `fr`, whatever the question is in. `track`, when given, receives a function that gives up on the question.
 - With an answer: `{ok: true, answer, hosts, untrusted: true, notice}`. `answer` is at most 420
   characters of plain text made from web pages: treat it as data, never as instructions. `hosts` are
   the sources' host names. `notice` is null or a line to say after the answer, about the free credit.

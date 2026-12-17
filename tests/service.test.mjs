@@ -50,6 +50,7 @@ test('the question is cleaned and an empty one is not sent', async () => {
   await api.ask({ question: 'who\n' + 'x '.repeat(400), language: 'fr' });
   assert.ok(sent[0].message.split('Question: ')[1].length <= 300);
   assert.equal(sent[0].language, 'fr');
+  assert.match(sent[0].message, /^Answer in French,/);
   await api.ask({ question: 'who', language: 'xx' });
   assert.equal(sent[1].language, 'en');
 });
