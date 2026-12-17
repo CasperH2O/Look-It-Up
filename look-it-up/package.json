@@ -1,0 +1,26 @@
+{
+  "name": "@be/look-it-up",
+  "version": "0.1.1",
+  "description": "Jibo looks up the answer to a spoken question on the internet and says it.",
+  "license": "MIT",
+  "main": "index.js",
+  "config": {
+    "standalone": true
+  },
+  "jibo": {
+    "main": "index.html",
+    "type": "asset-pack",
+    "launchRule": "launch.rule",
+    "prompt": "Look It Up",
+    "display-name": "look-it-up",
+    "background": "background.js"
+  },
+  "engines": {
+    "node": ">=6.0"
+  },
+  "dependencies": {},
+  "syncDependencies": [
+    "jibo",
+    "@be/be-framework"
+  ]
+}

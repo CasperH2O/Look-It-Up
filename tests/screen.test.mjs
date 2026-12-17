@@ -1,0 +1,201 @@
+// The skill from opening to close: the right steps in order, and nothing left running or on screen.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { lib, flush, fakeViews, FakeBeSkill } from './helpers.mjs';
+const createScreen = lib('screen'), lines = lib('lines');
+const ANSWER = { ok: true, answer: 'Felipe VI.', hosts: ['x.org'], untrusted: true, notice: null };
+
+function setup({ remove, add, problem = null, result = ANSWER, heard = { text: 'who is the king', failed: false }, silent, stopped, scene = true, noService } = {}) {
+  const log = [], views = fakeViews({ remove, add }), hold = {}, hotword = new Set();
+  const jibo = { face: { views, tween: { stop() {} } }, jetstream: { events: { hjHeard: { on: (fn) => hotword.add(fn), off: (fn) => hotword.delete(fn) } } }, embodied: { speech: {
+    speak(text) { log.push('say ' + text); return silent ? new Promise(() => {}) : Promise.resolve(stopped ? 'STOPPED' : 'SUCCEEDED'); },
+    stop() { log.push('hush'); return Promise.resolve(); }
+  } } };
+  const picture = {};
+  for (const name of ['listening', 'searching', 'speaking', 'problem']) picture[name] = (value) => log.push(name + ' ' + (value.title || value));
+  picture.destroy = () => log.push('picture gone');
+  if (noService) delete global.lookItUpService;
+  else global.lookItUpService = { problem: () => problem, noticeSaid: () => log.push('notice said'), ask(request) {
+    log.push(`ask ${request.language} ${request.question}`);
+    request.track(() => { log.push('cancel ask'); });
+    return result === 'never' ? new Promise(() => {}) : result === 'throws' ? Promise.reject(Error('x')) : Promise.resolve(result);
+  } };
+  const listen = () => ({ cancel: () => log.push('cancel listen'), promise: heard === 'never' ? new Promise((r) => { hold.heard = r; }) : Promise.resolve(heard) });
+  const Skill = createScreen(jibo, FakeBeSkill, { closeMs: 20, speakMs: 20, listen, scene: scene ? () => picture : () => { throw Error('no PIXI'); } });
+  return { skill: new Skill(), views, log, hold, hotword };
+}
+const close = (skill) => new Promise((resolve) => skill.close(resolve));
+const launch = (question) => ({ asr: { text: '' }, nlu: { entities: { question } } });
+
+test('a question in the phrase: search, answer, close', async () => {
+  const { skill, log } = setup();
+  skill.open(launch('who is the king'));
+  await flush();
+  assert.deepEqual(log, ['searching who is the king', 'ask en who is the king', 'speaking who is the king', 'say Felipe VI.']);
+  assert.equal(skill.exits, 1);
+});
+test('no question: ask, listen once, then search', async () => {
+  const { skill, log } = setup();
+  skill.open({ nlu: { intent: 'menu' } });
+  await flush();
+  assert.deepEqual(log.slice(0, 3), ['listening ' + lines.ASK, 'say ' + lines.ASK, 'searching who is the king']);
+  assert.equal(skill.exits, 1);
+});
+test('silence closes without a word; a failed listen gets one line', async () => {
+  for (const [failed, expected] of [[false, []], [true, ['say ' + lines.NOT_HEARD]]]) {
+    const { skill, log } = setup({ heard: { text: '', failed } });
+    skill.open();
+    await flush();
+    assert.deepEqual(log.slice(2), expected);
+    assert.equal(skill.exits, 1);
+  }
+});
+test('no key or the limit reached: said before anything is asked', async () => {
+  for (const problem of ['no-key', 'daily-limit']) {
+    const { skill, log } = setup({ problem });
+    skill.open(launch('who'));
+    await flush();
+    assert.deepEqual(log, ['problem ' + lines.PROBLEMS[problem].title, 'say ' + lines.PROBLEMS[problem].spoken]);
+    assert.equal(skill.exits, 1);
+  }
+});
+test('a problem during the search is shown and said', async () => {
+  for (const [result, name] of [[{ ok: false, problem: 'nothing-found' }, 'nothing-found'], [{ ok: false, problem: 'odd' }, 'unreachable'], ['throws', 'unreachable']]) {
+    const { skill, log } = setup({ result });
+    skill.open(launch('who'));
+    await flush();
+    assert.deepEqual(log.slice(2), ['problem ' + lines.PROBLEMS[name].title, 'say ' + lines.PROBLEMS[name].spoken]);
+    assert.equal(skill.exits, 1);
+  }
+});
+test('the month\'s warning is said after the answer', async () => {
+  const { skill, log } = setup({ result: { ...ANSWER, notice: lines.NOTICES.used } });
+  skill.open(launch('who'));
+  await flush();
+  assert.deepEqual(log.slice(-3), ['say Felipe VI.', 'say ' + lines.NOTICES.used, 'notice said']);
+});
+test('interrupted ("Hey Jibo"): nothing more is said or heard, and it closes', async () => {
+  const asking = setup({ stopped: true });
+  asking.skill.open();
+  await flush();
+  assert.deepEqual(asking.log.slice(1), ['say ' + lines.ASK]);
+  const answering = setup({ stopped: true, result: { ...ANSWER, notice: lines.NOTICES.used } });
+  answering.skill.open(launch('who'));
+  await flush();
+  assert.equal(answering.log.at(-1), 'say Felipe VI.');
+  assert.equal(asking.skill.exits + answering.skill.exits, 2);
+});
+test('without the service or the picture Jibo still says something and closes', async () => {
+  const none = setup({ noService: true });
+  none.skill.open(launch('who'));
+  await flush();
+  assert.equal(none.log.at(-1), 'say ' + lines.PROBLEMS.unreachable.spoken);
+  assert.equal(none.skill.exits, 1);
+  const blind = setup({ scene: false });
+  blind.skill.open(launch('who'));
+  await flush();
+  assert.equal(blind.log.at(-1), 'say Felipe VI.');
+});
+test('a speech that never ends does not keep the skill open', async () => {
+  const { skill, log } = setup({ silent: true, result: { ...ANSWER, answer: 'A.' } });
+  skill.open(launch('who'));
+  await new Promise((r) => setTimeout(r, 400));
+  assert.equal(skill.exits, 1);
+  assert.equal(log.at(-1), 'hush');
+});
+test('closing while listening, searching or speaking stops it, and nothing follows', async () => {
+  for (const [options, stopped] of [[{ heard: 'never' }, 'cancel listen'], [{ result: 'never' }, 'cancel ask'], [{ silent: true }, 'hush']]) {
+    const { skill, log, hold } = setup(options);
+    skill.open(options.heard ? undefined : launch('who'));
+    await flush();
+    await close(skill);
+    if (hold.heard) hold.heard({ text: 'too late', failed: false });
+    await flush();
+    assert.ok(log.includes(stopped), stopped);
+    assert.equal(log.at(-1), 'picture gone');
+    assert.equal(skill.exits, 0);
+    assert.equal(skill.view, null);
+  }
+});
+test('swipe down leaves once', async () => {
+  const { skill } = setup({ result: 'never' });
+  skill.open(launch('who'));
+  const action = skill.view.actions[0];
+  assert.equal(action.gesture, 'swipeDown');
+  action.data.callback(); action.data.callback();
+  assert.equal(skill.exits, 1);
+});
+test('a close that fails or never finishes still clears the view and the picture', async () => {
+  for (const remove of ['never', 'fail']) {
+    const { skill, log, views } = setup({ remove, result: 'never' });
+    skill.open(launch('who'));
+    await flush();
+    assert.match(String(await close(skill)), /view_close/);
+    assert.equal(skill.view, null);
+    assert.equal(log.at(-1), 'picture gone');
+    skill.open(launch('again'));
+    assert.equal(views.currentView, skill.view);
+  }
+});
+test('opening again while on screen closes the first and keeps the new question', async () => {
+  const { skill, views, log } = setup({ result: 'never' });
+  skill.open(launch('first'));
+  await flush();
+  skill.open(launch('second'));
+  await flush();
+  assert.equal(views.created.length, 2);
+  assert.ok(log.indexOf('cancel ask') < log.indexOf('ask en second'));
+});
+test('"Hey Jibo" during the search drops it and closes without a word', async () => {
+  const { skill, log, hotword } = setup({ result: 'never' });
+  skill.open(launch('who'));
+  await flush();
+  assert.equal(hotword.size, 1);
+  [...hotword].forEach((heard) => heard());
+  await close(skill);
+  assert.deepEqual(log.slice(2), ['cancel ask', 'picture gone']);
+  assert.deepEqual([skill.exits, hotword.size], [1, 0]);
+});
+test('nothing watches for "Hey Jibo" after the search or after a close', async () => {
+  const answered = setup();
+  answered.skill.open(launch('who'));
+  await flush();
+  assert.equal(answered.hotword.size, 0);
+  const closed = setup({ result: 'never' });
+  closed.skill.open(launch('who'));
+  await flush();
+  await close(closed.skill);
+  assert.equal(closed.hotword.size, 0);
+});
+test('opened again and then closed by Be: the waiting opening does not come back', async () => {
+  const { skill, views, log } = setup({ result: 'never', remove: 10 });
+  skill.open(launch('first'));
+  await flush();
+  skill.open(launch('second'));
+  await close(skill);
+  await flush();
+  assert.deepEqual([skill.view, skill.session, views.created.length], [null, null, 1]);
+  assert.ok(!log.includes('ask en second'));
+});
+test('a view that fails to open leaves; a close before it is open reports an error, so Be resets the face', async () => {
+  const failing = setup({ add: 'fail' });
+  failing.skill.open(launch('who'));
+  assert.equal(failing.skill.exits, 1);
+  const opening = setup({ add: 'never' });
+  opening.skill.open(launch('who'));
+  assert.ok(await close(opening.skill) instanceof Error);
+  assert.deepEqual([opening.skill.view, opening.skill.session, opening.log], [null, null, []]);
+});
+test('a view on top of ours: only our own is taken away', async () => {
+  const { skill, views, log } = setup({ result: 'never' });
+  skill.open(launch('who'));
+  await flush();
+  const own = skill.view, below = {}, top = { pausedParent: own };
+  let destroyed = null;
+  Object.assign(own, { viewStateStacked: true, pausedParent: below });
+  Object.assign(views, { currentView: top, _viewProcess: { active: false, processQueue: [] }, STATE: { DESTROYED: 'destroyed' }, ComponentGroup: function () {} });
+  views.ComponentGroup.prototype.destroy = function () { destroyed = this; };
+  assert.equal(await close(skill), undefined);
+  assert.deepEqual([destroyed === own, top.pausedParent === below, views.currentView === top, skill.view], [true, true, true, null]);
+  assert.equal(log.at(-1), 'picture gone');
+});

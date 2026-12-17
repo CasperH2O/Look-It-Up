@@ -1,0 +1,40 @@
+// A question is clean and short before it leaves Jibo, and fits its three lines on the screen.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { lib } from './helpers.mjs';
+const { clean, fromLaunch, wrap, MAX } = lib('question');
+const chars = (text) => text.length;      // a font whose every letter is 1 wide
+
+test('control characters, line breaks and hidden characters go', () => {
+  assert.equal(clean('  who\u0000 is\r\n the\u200b  king\u202e? '), 'who is the king ?');
+  assert.equal(clean(null), '');
+  assert.equal(clean(undefined), '');
+});
+test('a long question is cut after a whole word, a single long word hard', () => {
+  const cut = clean('word '.repeat(100));
+  assert.ok(cut.length <= MAX && cut.endsWith('word'));
+  assert.equal(clean('a'.repeat(1000)).length, MAX);
+});
+test('the launch slot, with the words as they were heard when they can be found', () => {
+  const launch = (text, question) => fromLaunch({ asr: { text }, nlu: { entities: question === undefined ? {} : { question } } });
+  assert.equal(launch('Hey Jibo, look it up online, who is the king of Spain?', 'who is the king of spain'), 'who is the king of Spain?');
+  assert.equal(launch("look it up on the internet what's new please", 'whats new'), "what's new");
+  assert.equal(launch('search for the king of Spain', 'the king of spain'), 'the king of Spain');
+  assert.equal(launch('Search online for pancakes, please.', 'pancakes'), 'pancakes');
+  assert.equal(launch('look up online who sings "search for me"', 'x'), 'who sings "search for me"');
+  assert.equal(launch('', 'who is the king of spain'), 'who is the king of spain');
+  assert.equal(launch('look it up online'), '');
+  assert.equal(fromLaunch(undefined), '');
+  assert.equal(fromLaunch({ nlu: { intent: 'menu' } }), '');
+});
+test('wrap keeps lines within the width and cuts a fourth line with an ellipsis', () => {
+  assert.deepEqual(wrap('one two three', chars, 7, 3), ['one two', 'three']);
+  const lines = wrap('aaa bbb ccc ddd eee fff', chars, 5, 3);
+  assert.deepEqual(lines, ['aaa', 'bbb', 'ccc\u2026']);
+  assert.ok(wrap('many words that go on and on and on', chars, 9, 3).every((line) => line.length <= 9));
+});
+test('wrap splits a word wider than a line and always ends', () => {
+  assert.deepEqual(wrap('abcdefghij', chars, 4, 3), ['abcd', 'efgh', 'ij']);
+  assert.deepEqual(wrap('abc', () => 99, 4, 3), ['a', 'b', 'c']);
+  assert.equal(wrap('abcdef', () => 99, 4, 3).length, 3);
+});

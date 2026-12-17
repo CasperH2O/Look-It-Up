@@ -1,0 +1,26 @@
+{
+  "name": "Look It Up",
+  "version": "0.1.1",
+  "supported": "3.2.0",
+  "type": "skill",
+  "themes": false,
+  "buttonColor": "#25F2FB #107799",
+  "permissions": ["microphone", "background"],
+  "phrases": [
+    "look it up online",
+    "look it up online {question}",
+    "look it up on the internet",
+    "look it up on the internet {question}",
+    "look up online {question}",
+    "search online for {question}",
+    "search for {question}"
+  ],
+  "settings": [
+    { "id": "apiKey", "type": "text", "label": "Brave API key", "default": "", "maxLength": 200,
+      "description": "Get a key at api-dashboard.search.brave.com. Jibo's questions go to Brave. Brave's free credit is $5 a month and needs a card." },
+    { "id": "safeSearch", "type": "boolean", "label": "Safe search", "default": true,
+      "description": "Keeps adult results out of Jibo's answers. Best with children at home." },
+    { "id": "dailyLimit", "type": "slider", "label": "Questions per day", "min": 1, "max": 100, "step": 1, "default": 5,
+      "description": "About 90 questions a month fit in Brave's free credit, or 3 a day. Jibo tells you when it runs low." }
+  ]
+}

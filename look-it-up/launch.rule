@@ -1,0 +1,1 @@
+TopRule = $* ((look-it-up) | (open look-it-up)) $* {skill='\@be/look-it-up'};
