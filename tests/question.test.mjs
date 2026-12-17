@@ -1,6 +1,7 @@
 // A question is clean and short before it leaves Jibo, and fits its three lines on the screen.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { lib } from './helpers.mjs';
 const { clean, fromLaunch, wrap, MAX } = lib('question');
 const chars = (text) => text.length;      // a font whose every letter is 1 wide
@@ -24,11 +25,18 @@ test('the launch slot, with the words as they were heard when they can be found'
   assert.equal(launch('search on the internet for who sings "search for me"', 'x'), 'who sings "search for me"');
   assert.equal(launch('', 'who is the king of spain'), 'who is the king of spain');
   assert.equal(launch('search online'), '');
+  assert.equal(launch('Search the internet for.'), '');
   // Another skill that opens this one passes the question without a heard sentence.
   assert.equal(fromLaunch({ asr: { text: '', confidence: 1 }, nlu: { intent: 'menu', entities: { domain: '@be/look-it-up', question: 'Wie is de koning van Nederland?' } } }),
     'Wie is de koning van Nederland?');
   assert.equal(fromLaunch(undefined), '');
   assert.equal(fromLaunch({ nlu: { intent: 'menu' } }), '');
+});
+test('every phrase with a question also works without it, because a pause can end the sentence', () => {
+  const { phrases } = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
+  const withQuestion = phrases.filter((phrase) => phrase.endsWith(' {question}'));
+  assert.ok(withQuestion.length >= 4);
+  for (const phrase of withQuestion) assert.ok(phrases.includes(phrase.replace(' {question}', '')), phrase);
 });
 test('wrap keeps lines within the width and cuts a fourth line with an ellipsis', () => {
   assert.deepEqual(wrap('one two three', chars, 7, 3), ['one two', 'three']);

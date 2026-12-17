@@ -1,18 +1,22 @@
 {
   "name": "Look It Up",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "supported": "3.2.0",
   "type": "skill",
   "themes": false,
   "buttonColor": "#25F2FB #107799",
   "permissions": ["microphone", "background"],
   "phrases": [
+    "search for",
     "search for {question}",
     "search online",
+    "search online for",
     "search online for {question}",
     "search the internet",
+    "search the internet for",
     "search the internet for {question}",
     "search on the internet",
+    "search on the internet for",
     "search on the internet for {question}"
   ],
   "settings": [

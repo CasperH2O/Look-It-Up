@@ -54,10 +54,11 @@ test('the question is cleaned and an empty one is not sent', async () => {
   await api.ask({ question: 'who', language: 'xx' });
   assert.equal(sent[1].language, 'en');
 });
-test('no sources or no text is "no solid answer", counted and not cached', async () => {
-  for (const found of [{ ...FOUND, hosts: [] }, { ...FOUND, text: '' }]) {
+test('no text is "no solid answer"; an answer without sources is given with no hosts; both counted, not cached', async () => {
+  for (const [found, problem, answer] of [[{ ...FOUND, text: '' }, 'nothing-found', undefined], [{ ...FOUND, hosts: [] }, undefined, 'Felipe VI.']]) {
     const { api, sent, budget } = setup({ answer: async () => found });
-    assert.equal((await api.ask({ question: 'who' })).problem, 'nothing-found');
+    const result = await api.ask({ question: 'who' });
+    assert.deepEqual([result.problem, result.answer, result.hosts], [problem, answer, answer && []]);
     await api.ask({ question: 'who' });
     assert.equal(sent.length, 2);
     assert.equal(budget.askedToday(), 2);

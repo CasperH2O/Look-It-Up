@@ -4,6 +4,9 @@
 
 var ASK = 'What do you want to know?';
 var NOT_HEARD = 'I did not catch that.';
+// Said before an answer for which Brave named no source. With the longest answer it stays under the
+// 500 characters that Jibo's speech takes at once.
+var NO_SOURCE = 'I could not find a source for this, so I am not sure.';
 
 // One entry per reason there is no answer. `title` and `body` are on the screen, `spoken` is said;
 // `color` names the ring's gradient in layout.js.
@@ -101,5 +104,5 @@ function forSpeech(answer, language) {
     return all[0].slice(0, ANSWER_MAX - 1).replace(/\s+\S*$/, '').replace(/[,;:]+$/, '') + '.';
 }
 
-module.exports = {ASK: ASK, NOT_HEARD: NOT_HEARD, PROBLEMS: PROBLEMS, NOTICES: NOTICES, ANSWER_MAX: ANSWER_MAX,
+module.exports = {ASK: ASK, NOT_HEARD: NOT_HEARD, NO_SOURCE: NO_SOURCE, PROBLEMS: PROBLEMS, NOTICES: NOTICES, ANSWER_MAX: ANSWER_MAX,
     withInstruction: withInstruction, plain: plain, forSpeech: forSpeech};

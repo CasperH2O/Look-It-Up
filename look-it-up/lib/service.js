@@ -5,7 +5,8 @@
 //   service.problem()    -> null, 'no-key' or 'daily-limit': why a question would not be sent now
 //   service.ask({question, language: 'en' | 'nl' | 'fr' (the answer's), track: function (cancel) {}})
 //     -> Promise that always resolves:
-//        {ok: true, answer, hosts, untrusted: true, notice}    an answer, at most 420 characters
+//        {ok: true, answer, hosts, untrusted: true, notice}    an answer, at most 420 characters;
+//                                                              no hosts: Brave named no source for it
 //        {ok: false, problem, line}                            why there is none, and words for it
 //   service.noticeSaid()  -> call it once `notice` was said to the end; until then it is given again
 //
@@ -67,8 +68,9 @@ module.exports = function createService(options) {
             var answer = lines.forSpeech(found.text, language);
             log.info('answered in', Date.now() - started, 'ms;', found.text.length, 'characters,', found.hosts.length,
                 'sources, cost', found.cost === null ? 'unknown' : found.cost);
-            if (!answer || !found.hosts.length) return refuse('nothing-found');
-            if (!stopped) remember(key, {answer: answer, hosts: found.hosts});
+            if (!answer) return refuse('nothing-found');
+            // Without a source it is not kept: asked again, the same question often comes with one.
+            if (!stopped && found.hosts.length) remember(key, {answer: answer, hosts: found.hosts});
             return success({answer: answer, hosts: found.hosts}, dueNotice());
         }).catch(function (error) {
             if (error.charged) budget.record(null);

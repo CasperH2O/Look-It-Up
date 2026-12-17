@@ -23,7 +23,7 @@ Say "Hey Jibo" and then one of these, with what you want to know right after it:
 - "search online for ..."
 - "search for ..."
 
-For example: "Hey Jibo, search the internet for the king of Spain." If Jibo does not understand a short question, use "search the internet for ...": words such as "back", "next" and "stop" are also commands of his own. Or say only "search online", "search the internet" or "search on the internet", and Jibo asks what you want to know. It needs Jibo to hear you through his cloud. Swipe down to stop at any time.
+For example: "Hey Jibo, search the internet for the king of Spain." If Jibo does not understand a short question, use "search the internet for ...": words such as "back", "next" and "stop" are also commands of his own. You can also pause after "search the internet for", or say only "search online" or "search the internet", and Jibo asks what you want to know. It needs Jibo to hear you through his cloud. Swipe down to stop at any time.
 
 ## What it costs
 
@@ -36,6 +36,7 @@ Every question is a paid request on your own Brave account, about 5 cents. Brave
 ## Good to know
 
 - Answers are written by Brave's AI from web pages. They can be wrong or out of date, so check anything important.
+- Now and then Brave gives an answer without a source. Jibo then says so before the answer. Asking again can bring one with a source, and counts as a new question.
 - **Safe search** is on and keeps adult results out. You can switch it off in Settings.
 - Jibo asks and answers in English, also when another skill passes on a question in another language.
 
@@ -43,7 +44,7 @@ Every question is a paid request on your own Brave account, about 5 cents. Brave
 
 - Your question goes to Brave with your key, your safe search choice, the language and country (English, United States) and a request for a short answer. No names, pictures or sound go with it. Brave's own privacy policy says what Brave does with questions.
 - Jibo's cloud turns what you say into text, as it does for everything you ask him.
-- Look It Up does not save your questions or the answers. It remembers the last few answers for five minutes, so asking again is free, and keeps a small count of questions and cost. Jibo's own software does write what he hears and says to his system log, which is overwritten after a while.
+- Look It Up does not save your questions or the answers. It remembers the last few answers that had a source for five minutes, so asking again is free, and keeps a small count of questions and cost. Jibo's own software does write what he hears and says to his system log, which is overwritten after a while.
 - The key is kept on Jibo, and BEacon's Settings shows it as plain text to anyone on your home network.
 
 ## Permissions

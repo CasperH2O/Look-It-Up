@@ -1,6 +1,6 @@
 {
   "name": "@be/look-it-up",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Jibo looks up the answer to a spoken question on the internet and says it.",
   "license": "MIT",
   "main": "index.js",

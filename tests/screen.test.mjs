@@ -68,6 +68,13 @@ test('a problem during the search is shown and said', async () => {
     assert.equal(skill.exits, 1);
   }
 });
+test('an answer without sources is said after a warning, in one speech that Jibo can take', async () => {
+  const { skill, log } = setup({ result: { ...ANSWER, hosts: [] } });
+  skill.open(launch('who'));
+  await flush();
+  assert.ok(log.includes('say ' + lines.NO_SOURCE + ' Felipe VI.'));
+  assert.ok(lines.NO_SOURCE.length + 1 + lines.ANSWER_MAX < 500);
+});
 test('the month\'s warning is said after the answer', async () => {
   const { skill, log } = setup({ result: { ...ANSWER, notice: lines.NOTICES.used } });
   skill.open(launch('who'));

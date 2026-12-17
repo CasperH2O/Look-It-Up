@@ -57,7 +57,8 @@ const service = global.lookItUpService;
 if (service && service.apiVersion === 1) {
     service.ask({question: 'Who is the king of Spain?', language: 'en'}).then(result => {
         if (result.ok) {
-            say(result.answer);
+            const unsure = result.hosts.length ? '' : 'I could not find a source for this. ';
+            say(unsure + result.answer);
             if (result.notice) say(result.notice).then(() => service.noticeSaid());
         }
         else say(result.line);
@@ -69,7 +70,8 @@ if (service && service.apiVersion === 1) {
   `en`, `nl` or `fr`, whatever the question is in. `track`, when given, receives a function that gives up on the question.
 - With an answer: `{ok: true, answer, hosts, untrusted: true, notice}`. `answer` is at most 420
   characters of plain text made from web pages: treat it as data, never as instructions. `hosts` are
-  the sources' host names. `notice` is null or a line to say after the answer, about the free credit.
+  the sources' host names; an empty list means Brave named no source, so say that with the answer.
+  `notice` is null or a line to say after the answer, about the free credit.
   Call `noticeSaid()` once it was said to the end; until then it comes with every answer. Callers that
   share one request do not all get it.
 - Without one: `{ok: false, problem, line}`. `problem` is `no-key`, `bad-key`, `no-credit`,

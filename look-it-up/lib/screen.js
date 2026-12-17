@@ -115,7 +115,8 @@ module.exports = function createScreen(jibo, BeSkill, deps) {
                 session.unwatch();
                 if (!result.ok) return self.explain(session, result.problem);
                 self.show(session, 'speaking', question);
-                return self.speak(session, result.answer).then(function (said) {
+                var answer = result.hosts.length ? result.answer : lines.NO_SOURCE + ' ' + result.answer;
+                return self.speak(session, answer).then(function (said) {
                     return said && result.notice ? self.speak(session, result.notice) : false;
                 }).then(function (said) { if (said) service.noticeSaid(); });
             });
