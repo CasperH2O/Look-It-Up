@@ -8,11 +8,21 @@ var settings = require('./lib/settings'), brave = require('./lib/brave'), localD
 var NAME = 'lookItUpService';
 var service = null;
 
-// Jibo's SDK, for his local date. Looked up when needed: at start-up it may not be ready.
+// Jibo's SDK, or null outside Be (the tests).
 function sdk() { try { return require('jibo'); } catch (_) { return null; } }
 
+// Jibo's own logger reaches /var/log/messages; the api.log a background script is given only
+// reaches the console.
+function logger(api) {
+    try {
+        var jibo = sdk(), jiboLog = jibo && jibo.log;
+        if (jiboLog && typeof jiboLog.createChild === 'function') return createLog(jiboLog.createChild('LookItUp.Service'));
+    } catch (_) {}
+    return createLog(api && api.log);
+}
+
 exports.start = function (api) {
-    var log = createLog(api && api.log);
+    var log = logger(api);
     if (service) exports.stop();
     service = createService({version: require('./package.json').version, log: log, brave: brave,
         budget: createBudget({today: function () { return localDay(sdk()); }, log: log}), readSettings: function () { return settings.read(); }});
