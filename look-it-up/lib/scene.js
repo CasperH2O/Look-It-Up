@@ -9,9 +9,13 @@ var FRAME_MS = 30;              // the earth moves at most this often (about 30 
 var RINGS = 3;
 var MERIDIANS = 6;
 var ERRORS_MAX = 30;            // bad frames in a row before the picture stands still
+var FADE_MS = 600;              // rings fade in when they appear; from searching to speaking the glass fades out
+var EASE_MS = 1000;             // a change of turning speed
 var LAND_MARGIN = 10;           // px of the earth: the faint land of a dot just outside the glass still shows
 
 function frac(x) { return x - Math.floor(x); }
+// 0 to 1 for p from 0 to 1, starting and ending slowly.
+function smooth(p) { p = Math.min(1, Math.max(0, p)); return p * p * (3 - 2 * p); }
 
 // Where each dot of land lies on the globe: its longitude in radians, and the sine and cosine of its
 // latitude (rows are evenly spaced in the sine, world.js).
@@ -44,6 +48,9 @@ module.exports = function createScene(deps) {
     var schedule = deps.frame || function (fn) { return requestAnimationFrame(fn); };
     var art = createArt(PIXI, deps.document), root = new PIXI.Container(), maps = [];
     var state = 'idle', since = now(), last = since, turn = E.rest, destroyed = false, errors = 0;
+    var speed = 0, speedFrom = 0;       // turns a millisecond, now and when the state began
+    var sweepSince = since, fading = false;
+    var frames = {count: 0, gaps: 0, longest: 0, work: 0};    // this state's frames, for the log
     var texts = [];
 
     function sprite(picture, parent, x, y) {
@@ -118,11 +125,11 @@ module.exports = function createScene(deps) {
     ['orange', 'amber', 'pink'].forEach(function (name) {
         alarm[name] = sprite(art.ring(name, layout.problem.ringR, 8), root, E.x, layout.problem.y);
     });
-    // The glass shows the same earth again, larger around the glass's middle.
+    // The glass shows the same earth again, larger around the glass's middle. That earth is made when
+    // the first search begins: the other states never show it.
     var lens = group(root);
     sprite(art.handle(), lens);
-    var inside = group(lens), enlarged = createEarth(inside);
-    enlarged.all.scale.set(S.zoom, S.zoom);
+    var inside = group(lens), enlarged = null;
     inside.mask = disc(lens, S.lensR);
     maps.push(inside);
     sprite(art.glass(), lens);
@@ -160,14 +167,41 @@ module.exports = function createScene(deps) {
         write(lines.join('\n'), B, layout.font.body, layout.color.muted, B.y + (lines.length - 1) * B.line / 2);
     }
 
+    // One log line a state: how often the picture moved, so the robot's syslog shows whether it keeps up.
+    function report() {
+        if (frames.count > 1 && state !== 'idle') {
+            var made = frames.made === undefined ? '' : ', glass earth made in ' + Math.round(frames.made) + ' ms';
+            deps.log.info('picture', state + ':', frames.count, 'frames, every', Math.round(frames.gaps / (frames.count - 1)), 'ms, longest',
+                Math.round(frames.longest), 'ms, drawing', (frames.work / frames.count).toFixed(1), 'ms' + made);
+        }
+        frames = {count: 0, gaps: 0, longest: 0, work: 0};
+    }
+    function turnSpeed(name) {
+        if (name === 'searching') return 1 / S.turnMs;
+        return name === 'speaking' ? 1 / layout.speaking.turnMs : 0;
+    }
     // Shows one state: what belongs to it is visible, the rest is not.
     function enter(next) {
+        report();
+        fading = state === 'searching' && next === 'speaking';
         state = next;
         since = now();
+        // Still states set their own turn, so they stop at once; moving states ease from the current speed.
+        speedFrom = turnSpeed(state) ? speed : 0;
         clearWords();
         var problem = state === 'problem', P = layout.problem;
         rings.visible = state === 'listening' || state === 'speaking';
-        lens.visible = state === 'searching';
+        if (state === 'searching') {
+            if (!lens.visible) sweepSince = since;
+            if (!enlarged) {
+                enlarged = createEarth(inside);
+                enlarged.all.scale.set(S.zoom, S.zoom);
+                frames.made = now() - since;        // before the first frame, so not in the frame times
+            }
+        }
+        lens.visible = state === 'searching' || fading;
+        lens.alpha = 1;
+        lens.scale.set(1, 1);
         shade.visible = problem;
         shade.alpha = P.dim;
         Object.keys(alarm).forEach(function (name) { alarm[name].visible = false; });
@@ -186,11 +220,11 @@ module.exports = function createScene(deps) {
             var p = frac(t / spec.ringMs + i / RINGS);
             var r = out ? spec.from + spec.grow * p : spec.from - spec.shrink * p;
             ring.scale.set(r / 242, r / 242);
-            ring.alpha = out ? 0.75 * (1 - p) * (1 - p) : 1.5 * p * (1 - p);
+            ring.alpha = (out ? 0.75 * (1 - p) * (1 - p) : 1.5 * p * (1 - p)) * smooth(t / FADE_MS);
         });
     }
-    function drawLens(t) {
-        var p = t / S.sweepMs;
+    function drawLens(time) {
+        var p = (time - sweepSince) / S.sweepMs;
         var x = S.sweepX * Math.sin(TAU * p), y = S.sweepY * Math.sin(TAU * 2 * p + 0.6) - S.lift;
         lens.position.set(E.x + x, E.y + y);
         enlarged.all.position.set(-x * S.zoom, -y * S.zoom);
@@ -198,14 +232,22 @@ module.exports = function createScene(deps) {
         var size = (22 + 9 * Math.sin(TAU * 3 * p)) / 32;
         sparkle.scale.set(size, size);
     }
+    // The glass leaves as the answer comes: it fades and shrinks a little where it is.
+    function fadeLens(t) {
+        var p = smooth(t / FADE_MS);
+        if (p >= 1) { fading = false; lens.visible = false; return; }
+        lens.alpha = 1 - p;
+        lens.scale.set(1 - 0.25 * p, 1 - 0.25 * p);
+    }
     function draw(time) {
         var t = time - since, step = time - last;
         last = time;
-        if (state === 'searching') turn = frac(turn + step / S.turnMs);
-        if (state === 'speaking') turn = frac(turn + step / layout.speaking.turnMs);
+        speed = speedFrom + (turnSpeed(state) - speedFrom) * smooth(t / EASE_MS);
+        if (speed) turn = frac(turn + step * speed);
         earth.turnTo(turn);
         if (rings.visible) drawRings(t);
-        if (lens.visible) drawLens(t);
+        if (fading) fadeLens(t);
+        if (lens.visible) drawLens(time);
         if (state === 'problem') {
             Object.keys(alarm).forEach(function (name) { alarm[name].alpha = 0.65 + 0.35 * Math.sin(TAU * t / layout.problem.pulseMs); });
         }
@@ -214,7 +256,9 @@ module.exports = function createScene(deps) {
         if (destroyed) return;
         var time = now();
         if (time - last >= FRAME_MS) {
-            try { draw(time); errors = 0; } catch (error) {
+            if (frames.count) { frames.gaps += time - last; frames.longest = Math.max(frames.longest, time - last); }
+            frames.count++;
+            try { draw(time); errors = 0; frames.work += now() - time; } catch (error) {
                 if (++errors >= ERRORS_MAX) { deps.log.warn('the picture stopped:', error && error.message || error); return; }
             }
         }
@@ -244,6 +288,7 @@ module.exports = function createScene(deps) {
         destroy: function () {
             if (destroyed) return;
             destroyed = true;
+            report();
             if (root.transform) {                                   // else the SDK has freed the layer with its view
                 clearWords();
                 maps.forEach(function (map) { map.mask = null; });  // a destroyed mask breaks PIXI's render

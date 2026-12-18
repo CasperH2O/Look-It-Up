@@ -6,7 +6,7 @@ import { lib, quiet } from './helpers.mjs';
 const createScene = lib('scene'), lines = lib('lines');
 
 function setup() {
-  const made = { textures: 0, freed: 0, texts: [] }, frames = [], clock = { t: 0 };
+  const made = { textures: 0, freed: 0, texts: [] }, frames = [], clock = { t: 0 }, logged = [];
   class Node {
     constructor() { this.children = []; this.transform = {}; this.parent = null; const point = () => ({ set(x, y) { this.x = x; this.y = y; } });
       this.position = point(); this.scale = point(); this.anchor = point(); this.visible = true; }
@@ -21,9 +21,10 @@ function setup() {
   const context = new Proxy({}, { get: (o, key) => key in o ? o[key] : key === 'measureText' ? (text) => ({ width: text.length * 20 }) : () => gradient });
   const document = { createElement: () => ({ getContext: () => context }) };
   const parent = new Node();
-  const scene = createScene({ PIXI, document, parent, log: quiet, now: () => clock.t, frame: (fn) => frames.push(fn) });
+  const log = { ...quiet, info: (...words) => logged.push(words.join(' ')) };
+  const scene = createScene({ PIXI, document, parent, log, now: () => clock.t, frame: (fn) => frames.push(fn) });
   const step = (ms) => { clock.t += ms; frames.splice(0).forEach((fn) => fn()); };
-  return { scene, parent, made, frames, step };
+  return { scene, parent, made, frames, step, logged };
 }
 test('every state draws, and its words replace the last ones', () => {
   const { scene, made, step, parent } = setup();
@@ -73,4 +74,66 @@ test('the land lies on the sphere: what faces us is where layout.js says, the fa
   const dots = facing(), i = dots.findIndex((dot) => dot.visible && Math.abs(dot.x) < 20), before = dots[i].x;
   step(300);
   assert.ok(dots[i].x > before, 'land moves to the right as the earth turns');
+});
+
+// The land groups (faint land and dots) of each earth that exists, in the order they were made.
+function landGroups(parent) {
+  const count = lib('world').join('').replace(/[^#]/g, '').length, found = [];
+  const walk = (node) => { if (node.children.length === count) found.push(node); node.children.forEach(walk); };
+  walk(parent);
+  return found;
+}
+test('the glass\'s earth is made only when a search begins, and once', () => {
+  const { scene, parent, step } = setup();
+  scene.listening(lines.ASK); step(40);
+  scene.problem(lines.PROBLEMS.busy); step(40);
+  assert.equal(landGroups(parent).length, 2, 'the big earth only');
+  scene.searching('who?'); step(40);
+  scene.speaking('who?'); step(40);
+  scene.searching('who?'); step(40);
+  assert.equal(landGroups(parent).length, 4, 'and the glass\'s, once');
+});
+test('from searching to speaking the glass fades out, the rings fade in and the earth slows down gently', () => {
+  const { scene, parent, step } = setup(), L = lib('layout');
+  const layer = parent.children[0], rings = layer.children[0], lens = layer.children[6];    // rings, earth, shade, 3 problem rings, glass
+  scene.searching('who?');
+  for (let i = 0; i < 60; i++) step(33);                    // up to speed
+  const dots = landGroups(parent)[1].children;
+  const angle = (dot) => Math.asin(dot.x / Math.sqrt(L.earth.r ** 2 - dot.position.y ** 2));
+  const moved = () => {                                     // how far the earth turned in one frame, by a dot near the middle
+    const dot = dots.filter((d) => d.visible).sort((a, b) => Math.abs(angle(a)) - Math.abs(angle(b)))[0], before = angle(dot);
+    step(33);
+    return angle(dot) - before;
+  };
+  const searching = moved();
+  scene.speaking('who?');
+  assert.equal(lens.visible, true, 'the glass is still there');
+  assert.ok(Math.max(...rings.children.map((r) => r.alpha)) < 0.01, 'the rings start unseen');
+  const first = moved();
+  assert.ok(first > searching * 0.9, 'no sudden change of speed');
+  assert.ok(lens.alpha > 0.9 && lens.alpha < 1);
+  for (let k = 0; k < 40; k++) step(33);
+  assert.equal(lens.visible, false, 'the glass is gone after the fade');
+  assert.ok(Math.max(...rings.children.map((r) => r.alpha)) > 0.2, 'the rings are there');
+  const speaking = moved();
+  assert.ok(Math.abs(speaking / searching - L.searching.turnMs / L.speaking.turnMs) < 0.1, 'at the speaking speed');
+});
+test('a problem during the search takes the glass away at once', () => {
+  const { scene, parent, step } = setup(), lens = parent.children[0].children[6];
+  scene.searching('who?');
+  for (let i = 0; i < 10; i++) step(33);
+  scene.problem(lines.PROBLEMS.unreachable);
+  assert.equal(lens.visible, false);
+  step(33);
+  assert.equal(lens.visible, false);
+});
+test('one log line a state says how often the picture moved', () => {
+  const { scene, step, logged } = setup();
+  scene.searching('who?');
+  for (let i = 0; i < 10; i++) step(40);
+  scene.speaking('who?'); step(40); step(40);
+  scene.destroy();
+  assert.deepEqual(logged.map((line) => line.split(':')[0]), ['picture searching', 'picture speaking']);
+  assert.match(logged[0], /^picture searching: 10 frames, every 40 ms, longest 40 ms, drawing \d+\.\d ms, glass earth made in \d+ ms$/);
+  assert.match(logged[1], /^picture speaking: \d+ frames, every \d+ ms, longest \d+ ms, drawing \d+\.\d ms$/, 'the glass earth once only');
 });
