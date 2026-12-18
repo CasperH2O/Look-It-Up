@@ -55,6 +55,13 @@ test('silence closes without a word; a failed listen gets one line', async () =>
     assert.equal(skill.exits, 1);
   }
 });
+test('a dismissal ("never mind") closes without a word and nothing is searched', async () => {
+  const { skill, log } = setup({ heard: { text: 'Never mind.', failed: false } });
+  skill.open();
+  await flush();
+  assert.deepEqual(log.slice(2), []);
+  assert.equal(skill.exits, 1);
+});
 test('no key or the limit reached: said before anything is asked', async () => {
   for (const problem of ['no-key', 'daily-limit']) {
     const { skill, log } = setup({ problem });

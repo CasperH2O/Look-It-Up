@@ -23,7 +23,7 @@ Say "Hey Jibo" and then one of these, with what you want to know right after it:
 - "search online for ..."
 - "search for ..."
 
-For example: "Hey Jibo, search the internet for the king of Spain." If Jibo does not understand a short question, use "search the internet for ...": words such as "back", "next" and "stop" are also commands of his own. You can also pause after "search the internet for", or say only "search online" or "search the internet", and Jibo asks what you want to know. It needs Jibo to hear you through his cloud. Swipe down to stop at any time.
+For example: "Hey Jibo, search the internet for the king of Spain." If Jibo does not understand a short question, use "search the internet for ...": words such as "back", "next" and "stop" are also commands of his own. You can also pause after "search the internet for", or say only "search online" or "search the internet", and Jibo asks what you want to know. It needs Jibo to hear you through his cloud. Swipe down to stop at any time, or say "never mind" when he asks.
 
 ## What it costs
 

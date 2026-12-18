@@ -160,6 +160,10 @@ module.exports = function createScreen(jibo, BeSkill, deps) {
                 return turn.promise.then(function (heard) {
                     session.cancel = null;
                     var question = parse.clean(heard.text);
+                    if (question && parse.dismissed(question)) {
+                        self.diagnostics.info('no question: the reply was a dismissal');
+                        return '';
+                    }
                     if (question || !heard.failed) return question;
                     return self.speak(session, lines.NOT_HEARD).then(function () { return ''; });
                 });
