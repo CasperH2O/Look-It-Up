@@ -4,7 +4,13 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 const require = createRequire(import.meta.url);
 export const lib = (name) => require(`../look-it-up/lib/${name}`);
-export const flush = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)); };
+// Lets pending promises, and short timers such as the picture's fade before leaving (leaveMs 0), run.
+export const flush = async () => {
+  for (let round = 0; round < 2; round++) {
+    for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setTimeout(r, 2));
+  }
+};
 
 export const quiet = { info() {}, warn() {}, error() {} };
 

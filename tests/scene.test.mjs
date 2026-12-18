@@ -9,7 +9,7 @@ function setup() {
   const made = { textures: 0, freed: 0, texts: [] }, frames = [], clock = { t: 0 }, logged = [];
   class Node {
     constructor() { this.children = []; this.transform = {}; this.parent = null; const point = () => ({ set(x, y) { this.x = x; this.y = y; } });
-      this.position = point(); this.scale = point(); this.anchor = point(); this.visible = true; }
+      this.position = point(); this.scale = point(); this.anchor = point(); this.pivot = point(); this.visible = true; }
     addChild(child) { child.parent = this; this.children.push(child); }
     removeChild(child) { this.children = this.children.filter((c) => c !== child); child.parent = null; }
     destroy() { if (!this.transform) throw Error('destroyed twice'); this.transform = null; this.children.forEach((c) => c.destroy()); }
@@ -213,4 +213,20 @@ test('an answer from memory right after listening: the listening rings still fad
   for (let i = 0; i < 30; i++) step(33);                    // 1.7 s: the answer's rings
   assert.ok(Math.max(...rings.children.map((r) => r.alpha)) > 0.2);
   assert.ok(rings.children.every((r) => r.scale.x * 242 >= L.speaking.from - 1), 'the speaking rings');
+});
+test('fadeOut: the picture fades and shrinks around the middle, then stops drawing', () => {
+  const { scene, parent, step } = setup(), root = parent.children[0], rings = root.children[0];
+  scene.speaking('who?');
+  for (let i = 0; i < 40; i++) step(33);
+  assert.equal(scene.fadeOut(), 600, 'it says how long it takes');
+  assert.deepEqual([root.pivot.x, root.pivot.y, root.position.x, root.position.y], [640, 360, 640, 360]);
+  for (let i = 0; i < 9; i++) step(33);                     // 0.3 s
+  assert.ok(root.alpha > 0.2 && root.alpha < 0.8 && root.scale.x < 1 && root.scale.x > 0.7, 'half way');
+  for (let i = 0; i < 12; i++) step(33);                    // 0.7 s
+  assert.equal(root.visible, false);
+  const before = rings.children.map((r) => r.alpha);
+  step(33); step(33);
+  assert.deepEqual(rings.children.map((r) => r.alpha), before, 'nothing is drawn once it is gone');
+  assert.equal(scene.fadeOut(), 0, 'asked again: already gone');
+  assert.equal(root.visible, false);
 });

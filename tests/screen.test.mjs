@@ -5,7 +5,7 @@ import { lib, flush, fakeViews, FakeBeSkill } from './helpers.mjs';
 const createScreen = lib('screen'), lines = lib('lines');
 const ANSWER = { ok: true, answer: 'Felipe VI.', hosts: ['x.org'], untrusted: true, notice: null };
 
-function setup({ remove, add, problem = null, result = ANSWER, heard = { text: 'who is the king', failed: false }, silent, stopped, scene = true, own } = {}) {
+function setup({ fadeMs = 0, remove, add, problem = null, result = ANSWER, heard = { text: 'who is the king', failed: false }, silent, stopped, scene = true, own } = {}) {
   const log = [], views = fakeViews({ remove, add }), hold = {}, hotword = new Set();
   const jibo = { face: { views, tween: { stop() {} } }, jetstream: { events: { hjHeard: { on: (fn) => hotword.add(fn), off: (fn) => hotword.delete(fn) } } }, embodied: { speech: {
     speak(text) { log.push('say ' + text); return silent ? new Promise(() => {}) : Promise.resolve(stopped ? 'STOPPED' : 'SUCCEEDED'); },
@@ -13,6 +13,7 @@ function setup({ remove, add, problem = null, result = ANSWER, heard = { text: '
   } } };
   const picture = {};
   for (const name of ['listening', 'searching', 'speaking', 'problem']) picture[name] = (value) => log.push(name + ' ' + (value.title || value));
+  picture.fadeOut = () => { hold.left = (hold.left || 0) + 1; if (scene === 'fade throws') throw Error('x'); return 600; };   // kept out of the log: tested on its own
   picture.destroy = () => log.push('picture gone');
   const service = { problem: () => problem, noticeSaid: () => log.push('notice said'), ask(request) {
     log.push(`ask ${request.language} ${request.question}`);
@@ -21,7 +22,7 @@ function setup({ remove, add, problem = null, result = ANSWER, heard = { text: '
   } };
   const made = [], createInstance = () => { made.push(1); if (own === 'throws') throw Error('x'); return service; };
   const listen = () => ({ cancel: () => log.push('cancel listen'), promise: heard === 'never' ? new Promise((r) => { hold.heard = r; }) : Promise.resolve(heard) });
-  const Skill = createScreen(jibo, FakeBeSkill, { closeMs: 20, speakMs: 20, listen, createInstance, scene: scene ? () => picture : () => { throw Error('no PIXI'); } });
+  const Skill = createScreen(jibo, FakeBeSkill, { closeMs: 20, speakMs: 20, fadeMs, listen, createInstance, scene: scene ? () => picture : () => { throw Error('no PIXI'); } });
   return { skill: new Skill(), views, log, hold, hotword, made, service };
 }
 const close = (skill) => new Promise((resolve) => skill.close(resolve));
@@ -109,10 +110,11 @@ test('without the service or the picture Jibo still says something and closes', 
   await flush();
   assert.equal(none.log.at(-1), 'say ' + lines.PROBLEMS.unreachable.spoken);
   assert.equal(none.skill.exits, 1);
-  const blind = setup({ scene: false });
+  const blind = setup({ scene: false, fadeMs: 1000 });
   blind.skill.open(launch('who'));
   await flush();
   assert.equal(blind.log.at(-1), 'say Felipe VI.');
+  assert.equal(blind.skill.exits, 1, 'no picture to fade: it closes at once');
 });
 test('a speech that never ends does not keep the skill open', async () => {
   const { skill, log } = setup({ silent: true, result: { ...ANSWER, answer: 'A.' } });
@@ -257,4 +259,24 @@ test('"Hey Jibo" while the screen appears, and the screen is up before Be closes
   assert.ok(!log.some((entry) => entry.startsWith('say')), log.join(', '));
   await close(skill);
   assert.deepEqual([skill.exits, hotword.size], [1, 0]);
+});
+test('at the end the picture fades first, then the skill leaves; a close during the fade leaves nothing to do', async () => {
+  const ending = setup({ fadeMs: 40 });
+  ending.skill.open(launch('who'));
+  await flush();
+  assert.deepEqual([ending.hold.left, ending.skill.exits], [1, 0]);
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(ending.skill.exits, 1);
+  const closed = setup({ fadeMs: 40 });
+  closed.skill.open(launch('who'));
+  await flush();
+  await close(closed.skill);
+  await new Promise((r) => setTimeout(r, 60));
+  assert.deepEqual([closed.hold.left, closed.skill.exits], [1, 0]);
+});
+test('a picture that fails as it starts to fade still lets the skill close', async () => {
+  const { skill, hold } = setup({ scene: 'fade throws', fadeMs: 1000 });
+  skill.open(launch('who'));
+  await flush();
+  assert.deepEqual([hold.left, skill.exits], [1, 1]);
 });

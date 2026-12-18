@@ -12,11 +12,12 @@ var CLOSE_MS = 3000;            // our own limit for removing the view, shorter 
 // A speech that never reports its end: the longest it can take, then we go on.
 var SPEAK_MS = 10000, SPEAK_LETTER_MS = 120;
 
-// deps: {scene, listen, createInstance, closeMs, speakMs} for tests.
+// deps: {scene, listen, createInstance, closeMs, speakMs, fadeMs (instead of the picture's own fade time)} for tests.
 module.exports = function createScreen(jibo, BeSkill, deps) {
     deps = deps || {};
     var makeScene = deps.scene || createScene, listenOnce = deps.listen || listen;
     var closeMs = deps.closeMs || CLOSE_MS, speakMs = deps.speakMs || SPEAK_MS;
+    var fadeMs = deps.fadeMs;
     var makeInstance = deps.createInstance || createInstance, own = null;
 
     // One service, kept between openings for its answers of the last minutes.
@@ -103,7 +104,7 @@ module.exports = function createScreen(jibo, BeSkill, deps) {
             }).catch(function (error) {
                 self.diagnostics.error('failed:', error && error.message || error);
                 return active() ? self.explain(session, 'unreachable') : null;
-            }).then(function () { if (active()) self.leave(); });
+            }).then(function () { if (active()) self.fadeAndLeave(session); });
         }
         // Asks for a question and listens once: the question, or '' on silence.
         hear(session) {
@@ -186,6 +187,16 @@ module.exports = function createScreen(jibo, BeSkill, deps) {
         }
         hush() {
             Promise.resolve().then(function () { return jibo.embodied.speech.stop(); }).catch(function () {});
+        }
+        // At the end of a question the picture fades out first, as long as the picture says, then the
+        // skill closes (D65). Without a picture it closes at once. A close meanwhile (Be, "Hey Jibo")
+        // ends the session, and the timer then does nothing.
+        fadeAndLeave(session) {
+            var self = this, ms = 0;
+            try { ms = session.scene ? session.scene.fadeOut() || 0 : 0; } catch (error) { this.diagnostics.warn('picture:', error && error.message || error); }
+            if (ms && fadeMs !== undefined) ms = fadeMs;
+            if (!ms) { this.leave(); return; }
+            setTimeout(function () { if (self.session === session) self.leave(); }, ms);
         }
         leave() {
             if (this.leaving) return;

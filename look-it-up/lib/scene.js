@@ -1,7 +1,8 @@
 'use strict';
 // What is on the screen: the digital earth with, per state, the sweeping magnifying glass
 // (searching), rings going out (speaking) or closing in (listening), or dimmed with a coloured ring
-// (a problem), and the words below. One PIXI layer inside the skill's view; it moves until destroy().
+// (a problem), and the words below. One PIXI layer inside the skill's view; it moves until destroy(),
+// or until fadeOut() has made it go before the skill closes.
 var layout = require('./layout'), createArt = require('./art'), world = require('./world'), wrap = require('./question').wrap;
 
 var TAU = Math.PI * 2;
@@ -16,6 +17,9 @@ var WORDS_MS = 400;             // new words fade in
 var GLASS_SMALL = 0.75;         // the glass's size when it is just appearing, of its full size
 var VOICE_MS = 900;             // Jibo's voice starts about this long after the answer: the rings wait for it (D59)
 var EASE_MS = 1000;             // a change of turning speed
+// Before the skill closes the picture fades and shrinks to FADE_OUT_SIZE over FADE_OUT_MS: the face's own
+// closing is short and its few frames on the robot can make the picture vanish at once (D65).
+var FADE_OUT_MS = 600, FADE_OUT_SIZE = 0.7;
 var LAND_MARGIN = 10;           // px of the earth: the faint land of a dot just outside the glass still shows
 
 function frac(x) { return x - Math.floor(x); }
@@ -64,6 +68,7 @@ module.exports = function createScene(deps) {
     // The listening rings fading out as a search begins, also while the answer's rings wait for the voice.
     var ringsOut = false, ringsOutSince = since, listenSince = since;
     var wordsSince = since;
+    var fadeSince = null;               // when the picture began to fade out (fadeOut())
     var frames = {count: 0, gaps: 0, longest: 0, longestAt: 0, work: 0};    // this state's frames, for the log
     var texts = [], wordsKey = null;        // what the words on screen say, so the same words are not drawn again
 
@@ -274,6 +279,7 @@ module.exports = function createScene(deps) {
     function draw(time) {
         var t = time - since, step = time - last;
         last = time;
+        if (fadeSince !== null && !drawFade(time)) return;
         words.alpha = smooth((time - wordsSince) / WORDS_MS);      // first, so the words show even if the rest fails
         speed = speedFrom + (turnSpeed(state) - speedFrom) * smooth(t / EASE_MS);
         if (speed) turn = frac(turn + step * speed);
@@ -284,6 +290,15 @@ module.exports = function createScene(deps) {
         if (state === 'problem') {
             Object.keys(alarm).forEach(function (name) { alarm[name].alpha = 0.65 + 0.35 * Math.sin(TAU * t / layout.problem.pulseMs); });
         }
+    }
+    // Fades and shrinks the whole picture around the screen's middle; false once it is gone, so the
+    // rest is not drawn while the face closes the view.
+    function drawFade(time) {
+        var p = smooth((time - fadeSince) / FADE_OUT_MS), size = 1 - (1 - FADE_OUT_SIZE) * p;
+        root.alpha = 1 - p;
+        root.scale.set(size, size);
+        root.visible = p < 1;
+        return root.visible;
     }
     function tick() {
         if (destroyed) return;
@@ -330,6 +345,16 @@ module.exports = function createScene(deps) {
         problem: function (problem) {
             show('problem', null, function () { showProblem(problem); });
             alarm[problem.color].visible = true;
+        },
+        // The skill is about to close: the picture fades out. Returns how long that takes (ms).
+        fadeOut: function () {
+            if (destroyed) return 0;
+            if (fadeSince !== null) return Math.max(0, fadeSince + FADE_OUT_MS - now());
+            fadeSince = now();
+            var W = layout.screen.width / 2, H = layout.screen.height / 2;
+            root.pivot.set(W, H);
+            root.position.set(W, H);
+            return FADE_OUT_MS;
         },
         destroy: function () {
             if (destroyed) return;
