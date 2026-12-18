@@ -83,15 +83,22 @@ function landGroups(parent) {
   walk(parent);
   return found;
 }
-test('the glass\'s earth is made only when a search begins, and once', () => {
-  const { scene, parent, step } = setup();
-  scene.listening(lines.ASK); step(40);
-  scene.problem(lines.PROBLEMS.busy); step(40);
-  assert.equal(landGroups(parent).length, 2, 'the big earth only');
+test('both earths are made before anything moves, and the time it took is logged', () => {
+  const { parent, logged } = setup();
+  assert.equal(landGroups(parent).length, 4);
+  assert.match(logged[0], /^picture made in \d+ ms$/);
+});
+test('the question stays on screen from searching to speaking, and new words replace old ones', () => {
+  const { scene, made, step, parent } = setup(), words = parent.children[0].children.at(-1);
   scene.searching('who?'); step(40);
   scene.speaking('who?'); step(40);
-  scene.searching('who?'); step(40);
-  assert.equal(landGroups(parent).length, 4, 'and the glass\'s, once');
+  assert.equal(made.texts.length, 1, 'the same question is not drawn again');
+  assert.equal(words.children.length, 1, 'and it is still on screen');
+  scene.problem(lines.PROBLEMS.busy);
+  scene.listening(lines.ASK);
+  scene.searching('who?');
+  assert.equal(made.texts.length, 5, 'title and text, the prompt, the question');
+  assert.equal(words.children.length, 1, 'only the last words are on screen');
 });
 test('from searching to speaking the glass fades out, the rings fade in and the earth slows down gently', () => {
   const { scene, parent, step } = setup(), L = lib('layout');
@@ -112,7 +119,10 @@ test('from searching to speaking the glass fades out, the rings fade in and the 
   const first = moved();
   assert.ok(first > searching * 0.9, 'no sudden change of speed');
   assert.ok(lens.alpha > 0.9 && lens.alpha < 1);
-  for (let k = 0; k < 40; k++) step(33);
+  for (let k = 0; k < 25; k++) step(33);                    // 0.86 s: the voice has not started yet
+  assert.ok(Math.max(...rings.children.map((r) => r.alpha)) < 0.01, 'the rings wait for the voice');
+  assert.ok(lens.visible && lens.alpha < 0.2, 'the glass is nearly gone');
+  for (let k = 0; k < 20; k++) step(33);
   assert.equal(lens.visible, false, 'the glass is gone after the fade');
   assert.ok(Math.max(...rings.children.map((r) => r.alpha)) > 0.2, 'the rings are there');
   const speaking = moved();
@@ -127,13 +137,13 @@ test('a problem during the search takes the glass away at once', () => {
   step(33);
   assert.equal(lens.visible, false);
 });
-test('one log line a state says how often the picture moved', () => {
+test('one log line a state says how often the picture moved, and when it stalled longest', () => {
   const { scene, step, logged } = setup();
   scene.searching('who?');
   for (let i = 0; i < 10; i++) step(40);
   scene.speaking('who?'); step(40); step(40);
   scene.destroy();
-  assert.deepEqual(logged.map((line) => line.split(':')[0]), ['picture searching', 'picture speaking']);
-  assert.match(logged[0], /^picture searching: 10 frames, every 40 ms, longest 40 ms, drawing \d+\.\d ms, glass earth made in \d+ ms$/);
-  assert.match(logged[1], /^picture speaking: \d+ frames, every \d+ ms, longest \d+ ms, drawing \d+\.\d ms$/, 'the glass earth once only');
+  assert.deepEqual(logged.slice(1).map((line) => line.split(':')[0]), ['picture searching', 'picture speaking']);
+  assert.match(logged[1], /^picture searching: 10 frames, every 40 ms, longest 40 ms at 0\.1 s, drawing \d+\.\d ms$/);
+  assert.match(logged[2], /^picture speaking: \d+ frames, every \d+ ms, longest \d+ ms at \d+\.\d s, drawing \d+\.\d ms$/);
 });

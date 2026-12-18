@@ -9,7 +9,9 @@ var FRAME_MS = 30;              // the earth moves at most this often (about 30 
 var RINGS = 3;
 var MERIDIANS = 6;
 var ERRORS_MAX = 30;            // bad frames in a row before the picture stands still
-var FADE_MS = 600;              // rings fade in when they appear; from searching to speaking the glass fades out
+var FADE_MS = 600;              // rings fade in when they appear
+var GLASS_FADE_MS = 1000;       // from searching to speaking the glass fades out, over the wait for the voice
+var VOICE_MS = 900;             // Jibo's voice starts about this long after the answer: the rings wait for it (D59)
 var EASE_MS = 1000;             // a change of turning speed
 var LAND_MARGIN = 10;           // px of the earth: the faint land of a dot just outside the glass still shows
 
@@ -47,11 +49,12 @@ module.exports = function createScene(deps) {
     var now = deps.now || Date.now;
     var schedule = deps.frame || function (fn) { return requestAnimationFrame(fn); };
     var art = createArt(PIXI, deps.document), root = new PIXI.Container(), maps = [];
-    var state = 'idle', since = now(), last = since, turn = E.rest, destroyed = false, errors = 0;
+    var started = now(), state = 'idle', since = started, last = since, turn = E.rest, destroyed = false, errors = 0;
     var speed = 0, speedFrom = 0;       // turns a millisecond, now and when the state began
     var sweepSince = since, fading = false;
-    var frames = {count: 0, gaps: 0, longest: 0, work: 0};    // this state's frames, for the log
-    var texts = [];
+    var ringsSince = since;             // when the rings start to fade in: after a search, VOICE_MS later
+    var frames = {count: 0, gaps: 0, longest: 0, longestAt: 0, work: 0};    // this state's frames, for the log
+    var texts = [], wordsKey = null;        // what the words on screen say, so the same words are not drawn again
 
     function sprite(picture, parent, x, y) {
         var s = new PIXI.Sprite(picture.texture);
@@ -125,11 +128,12 @@ module.exports = function createScene(deps) {
     ['orange', 'amber', 'pink'].forEach(function (name) {
         alarm[name] = sprite(art.ring(name, layout.problem.ringR, 8), root, E.x, layout.problem.y);
     });
-    // The glass shows the same earth again, larger around the glass's middle. That earth is made when
-    // the first search begins: the other states never show it.
+    // The glass shows the same earth again, larger around the glass's middle. It is made here, before
+    // anything moves: made at the first search it stalled the picture for about 100 ms on the robot.
     var lens = group(root);
     sprite(art.handle(), lens);
-    var inside = group(lens), enlarged = null;
+    var inside = group(lens), enlarged = createEarth(inside);
+    enlarged.all.scale.set(S.zoom, S.zoom);
     inside.mask = disc(lens, S.lensR);
     maps.push(inside);
     sprite(art.glass(), lens);
@@ -170,11 +174,10 @@ module.exports = function createScene(deps) {
     // One log line a state: how often the picture moved, so the robot's syslog shows whether it keeps up.
     function report() {
         if (frames.count > 1 && state !== 'idle') {
-            var made = frames.made === undefined ? '' : ', glass earth made in ' + Math.round(frames.made) + ' ms';
             deps.log.info('picture', state + ':', frames.count, 'frames, every', Math.round(frames.gaps / (frames.count - 1)), 'ms, longest',
-                Math.round(frames.longest), 'ms, drawing', (frames.work / frames.count).toFixed(1), 'ms' + made);
+                Math.round(frames.longest), 'ms at', (frames.longestAt / 1000).toFixed(1), 's, drawing', (frames.work / frames.count).toFixed(1), 'ms');
         }
-        frames = {count: 0, gaps: 0, longest: 0, work: 0};
+        frames = {count: 0, gaps: 0, longest: 0, longestAt: 0, work: 0};
     }
     function turnSpeed(name) {
         if (name === 'searching') return 1 / S.turnMs;
@@ -188,17 +191,10 @@ module.exports = function createScene(deps) {
         since = now();
         // Still states set their own turn, so they stop at once; moving states ease from the current speed.
         speedFrom = turnSpeed(state) ? speed : 0;
-        clearWords();
+        ringsSince = fading ? since + VOICE_MS : since;
         var problem = state === 'problem', P = layout.problem;
         rings.visible = state === 'listening' || state === 'speaking';
-        if (state === 'searching') {
-            if (!lens.visible) sweepSince = since;
-            if (!enlarged) {
-                enlarged = createEarth(inside);
-                enlarged.all.scale.set(S.zoom, S.zoom);
-                frames.made = now() - since;        // before the first frame, so not in the frame times
-            }
-        }
+        if (state === 'searching' && !lens.visible) sweepSince = since;
         lens.visible = state === 'searching' || fading;
         lens.alpha = 1;
         lens.scale.set(1, 1);
@@ -214,13 +210,14 @@ module.exports = function createScene(deps) {
         if (problem) turn = P.rot;
     }
 
-    function drawRings(t) {
+    function drawRings(time) {
+        var t = time - since, shown = smooth((time - ringsSince) / FADE_MS);
         var out = state === 'speaking', spec = out ? layout.speaking : layout.listening;
         ringList.forEach(function (ring, i) {
             var p = frac(t / spec.ringMs + i / RINGS);
             var r = out ? spec.from + spec.grow * p : spec.from - spec.shrink * p;
             ring.scale.set(r / 242, r / 242);
-            ring.alpha = (out ? 0.75 * (1 - p) * (1 - p) : 1.5 * p * (1 - p)) * smooth(t / FADE_MS);
+            ring.alpha = (out ? 0.75 * (1 - p) * (1 - p) : 1.5 * p * (1 - p)) * shown;
         });
     }
     function drawLens(time) {
@@ -234,7 +231,7 @@ module.exports = function createScene(deps) {
     }
     // The glass leaves as the answer comes: it fades and shrinks a little where it is.
     function fadeLens(t) {
-        var p = smooth(t / FADE_MS);
+        var p = smooth(t / GLASS_FADE_MS);
         if (p >= 1) { fading = false; lens.visible = false; return; }
         lens.alpha = 1 - p;
         lens.scale.set(1 - 0.25 * p, 1 - 0.25 * p);
@@ -245,7 +242,7 @@ module.exports = function createScene(deps) {
         speed = speedFrom + (turnSpeed(state) - speedFrom) * smooth(t / EASE_MS);
         if (speed) turn = frac(turn + step * speed);
         earth.turnTo(turn);
-        if (rings.visible) drawRings(t);
+        if (rings.visible) drawRings(time);
         if (fading) fadeLens(t);
         if (lens.visible) drawLens(time);
         if (state === 'problem') {
@@ -256,7 +253,10 @@ module.exports = function createScene(deps) {
         if (destroyed) return;
         var time = now();
         if (time - last >= FRAME_MS) {
-            if (frames.count) { frames.gaps += time - last; frames.longest = Math.max(frames.longest, time - last); }
+            if (frames.count) {
+                frames.gaps += time - last;
+                if (time - last > frames.longest) { frames.longest = time - last; frames.longestAt = time - since; }
+            }
             frames.count++;
             try { draw(time); errors = 0; frames.work += now() - time; } catch (error) {
                 if (++errors >= ERRORS_MAX) { deps.log.warn('the picture stopped:', error && error.message || error); return; }
@@ -265,25 +265,34 @@ module.exports = function createScene(deps) {
         schedule(tick);
     }
 
-    function show(next, fill) {
+    // key: what the words say; the same key keeps the words on screen (searching, then speaking), null
+    // always draws them again (problems). The prefixes keep the prompt apart from a question with its text.
+    function show(next, key, fill) {
         if (destroyed) return;
         enter(next);
-        fill();
+        if (key === null || key !== wordsKey) {
+            clearWords();
+            fill();
+        }
+        wordsKey = key;
         draw(now());
     }
+    var made = now() - started;
     enter('idle');
     draw(since);
     deps.parent.addChild(root);
+    deps.log.info('picture made in', Math.round(made), 'ms');
     schedule(tick);
     return {
         listening: function (prompt) {
-            show('listening', function () { write(prompt, layout.question, layout.font.body, layout.color.muted, layout.question.y); });
+            show('listening', 'ask ' + prompt, function () { write(prompt, layout.question, layout.font.body, layout.color.muted, layout.question.y); });
         },
-        searching: function (question) { show('searching', function () { showQuestion(question); }); },
-        speaking: function (question) { show('speaking', function () { showQuestion(question); }); },
+        searching: function (question) { show('searching', 'question ' + question, function () { showQuestion(question); }); },
+        speaking: function (question) { show('speaking', 'question ' + question, function () { showQuestion(question); }); },
         // problem: an entry of lines.PROBLEMS.
         problem: function (problem) {
-            show('problem', function () { showProblem(problem); alarm[problem.color].visible = true; });
+            show('problem', null, function () { showProblem(problem); });
+            alarm[problem.color].visible = true;
         },
         destroy: function () {
             if (destroyed) return;
