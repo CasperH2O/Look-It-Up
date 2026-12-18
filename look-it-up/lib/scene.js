@@ -9,8 +9,11 @@ var FRAME_MS = 30;              // the earth moves at most this often (about 30 
 var RINGS = 3;
 var MERIDIANS = 6;
 var ERRORS_MAX = 30;            // bad frames in a row before the picture stands still
-var FADE_MS = 600;              // rings fade in when they appear
+var FADE_MS = 600;              // rings fade in when they appear, and the listening rings out when the search begins
+var GLASS_IN_MS = 600;          // the glass fades in and grows as the search begins (D61)
 var GLASS_FADE_MS = 1000;       // from searching to speaking the glass fades out, over the wait for the voice
+var WORDS_MS = 400;             // new words fade in
+var GLASS_SMALL = 0.75;         // the glass's size when it is just appearing, of its full size
 var VOICE_MS = 900;             // Jibo's voice starts about this long after the answer: the rings wait for it (D59)
 var EASE_MS = 1000;             // a change of turning speed
 var LAND_MARGIN = 10;           // px of the earth: the faint land of a dot just outside the glass still shows
@@ -18,6 +21,8 @@ var LAND_MARGIN = 10;           // px of the earth: the faint land of a dot just
 function frac(x) { return x - Math.floor(x); }
 // 0 to 1 for p from 0 to 1, starting and ending slowly.
 function smooth(p) { p = Math.min(1, Math.max(0, p)); return p * p * (3 - 2 * p); }
+// The glass's size for how far it has appeared (0 to 1).
+function glassSize(shown) { return GLASS_SMALL + (1 - GLASS_SMALL) * shown; }
 
 // Where each dot of land lies on the globe: its longitude in radians, and the sine and cosine of its
 // latitude (rows are evenly spaced in the sine, world.js).
@@ -52,7 +57,13 @@ module.exports = function createScene(deps) {
     var started = now(), state = 'idle', since = started, last = since, turn = E.rest, destroyed = false, errors = 0;
     var speed = 0, speedFrom = 0;       // turns a millisecond, now and when the state began
     var sweepSince = since, fading = false;
-    var ringsSince = since;             // when the rings start to fade in: after a search, VOICE_MS later
+    var fadeFrom = 1;                   // how far the glass had appeared when it began to leave
+    // The rings of the current state: which, the start of their beat, and when they start to fade in
+    // (after a search VOICE_MS later).
+    var ringKind = 'listening', ringsPhase = since, ringsSince = since;
+    // The listening rings fading out as a search begins, also while the answer's rings wait for the voice.
+    var ringsOut = false, ringsOutSince = since, listenSince = since;
+    var wordsSince = since;
     var frames = {count: 0, gaps: 0, longest: 0, longestAt: 0, work: 0};    // this state's frames, for the log
     var texts = [], wordsKey = null;        // what the words on screen say, so the same words are not drawn again
 
@@ -187,17 +198,25 @@ module.exports = function createScene(deps) {
     function enter(next) {
         report();
         fading = state === 'searching' && next === 'speaking';
+        if (fading) fadeFrom = lens.alpha;      // the glass's alpha is how far it has appeared
+        if (state === 'listening' && next === 'searching') {
+            ringsOut = true;
+            ringsOutSince = now();
+        } else if (next !== 'speaking') ringsOut = false;
         state = next;
         since = now();
         // Still states set their own turn, so they stop at once; moving states ease from the current speed.
         speedFrom = turnSpeed(state) ? speed : 0;
-        ringsSince = fading ? since + VOICE_MS : since;
         var problem = state === 'problem', P = layout.problem;
-        rings.visible = state === 'listening' || state === 'speaking';
+        if (state === 'listening' || state === 'speaking') {
+            ringKind = state;
+            ringsPhase = since;
+            ringsSince = fading ? since + VOICE_MS : since;
+            if (state === 'listening') listenSince = since;
+        }
+        rings.visible = state === 'listening' || state === 'speaking' || ringsOut;
         if (state === 'searching' && !lens.visible) sweepSince = since;
         lens.visible = state === 'searching' || fading;
-        lens.alpha = 1;
-        lens.scale.set(1, 1);
         shade.visible = problem;
         shade.alpha = P.dim;
         Object.keys(alarm).forEach(function (name) { alarm[name].visible = false; });
@@ -211,8 +230,17 @@ module.exports = function createScene(deps) {
     }
 
     function drawRings(time) {
-        var t = time - since, shown = smooth((time - ringsSince) / FADE_MS);
-        var out = state === 'speaking', spec = out ? layout.speaking : layout.listening;
+        if (ringsOut) {
+            var left = 1 - smooth((time - ringsOutSince) / FADE_MS);
+            if (left > 0) return ringFrame('listening', time - listenSince, smooth((time - listenSince) / FADE_MS) * left);
+            ringsOut = false;
+            if (state !== 'listening' && state !== 'speaking') { rings.visible = false; return; }
+        }
+        ringFrame(ringKind, time - ringsPhase, smooth((time - ringsSince) / FADE_MS));
+    }
+    // One frame of rings of a kind, t ms into their beat, at `shown` of their strength.
+    function ringFrame(kind, t, shown) {
+        var out = kind === 'speaking', spec = out ? layout.speaking : layout.listening;
         ringList.forEach(function (ring, i) {
             var p = frac(t / spec.ringMs + i / RINGS);
             var r = out ? spec.from + spec.grow * p : spec.from - spec.shrink * p;
@@ -220,9 +248,15 @@ module.exports = function createScene(deps) {
             ring.alpha = (out ? 0.75 * (1 - p) * (1 - p) : 1.5 * p * (1 - p)) * shown;
         });
     }
+    // The glass sweeps round the earth. As the search begins it fades in and grows from the middle,
+    // the reverse of how it leaves.
     function drawLens(time) {
-        var p = (time - sweepSince) / S.sweepMs;
-        var x = S.sweepX * Math.sin(TAU * p), y = S.sweepY * Math.sin(TAU * 2 * p + 0.6) - S.lift;
+        var p = (time - sweepSince) / S.sweepMs, grown = smooth((time - sweepSince) / GLASS_IN_MS);
+        if (!fading) {
+            lens.alpha = grown;
+            lens.scale.set(glassSize(grown), glassSize(grown));
+        }
+        var x = grown * S.sweepX * Math.sin(TAU * p), y = grown * S.sweepY * Math.sin(TAU * 2 * p + 0.6) - S.lift;
         lens.position.set(E.x + x, E.y + y);
         enlarged.all.position.set(-x * S.zoom, -y * S.zoom);
         enlarged.turnTo(turn, {x: x, y: y, r: S.lensR / S.zoom + LAND_MARGIN});
@@ -233,12 +267,14 @@ module.exports = function createScene(deps) {
     function fadeLens(t) {
         var p = smooth(t / GLASS_FADE_MS);
         if (p >= 1) { fading = false; lens.visible = false; return; }
-        lens.alpha = 1 - p;
-        lens.scale.set(1 - 0.25 * p, 1 - 0.25 * p);
+        var size = glassSize(fadeFrom) * (1 - 0.25 * p);
+        lens.alpha = fadeFrom * (1 - p);
+        lens.scale.set(size, size);
     }
     function draw(time) {
         var t = time - since, step = time - last;
         last = time;
+        words.alpha = smooth((time - wordsSince) / WORDS_MS);      // first, so the words show even if the rest fails
         speed = speedFrom + (turnSpeed(state) - speedFrom) * smooth(t / EASE_MS);
         if (speed) turn = frac(turn + step * speed);
         earth.turnTo(turn);
@@ -273,6 +309,7 @@ module.exports = function createScene(deps) {
         if (key === null || key !== wordsKey) {
             clearWords();
             fill();
+            wordsSince = since;
         }
         wordsKey = key;
         draw(now());

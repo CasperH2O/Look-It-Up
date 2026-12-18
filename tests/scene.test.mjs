@@ -147,3 +147,70 @@ test('one log line a state says how often the picture moved, and when it stalled
   assert.match(logged[1], /^picture searching: 10 frames, every 40 ms, longest 40 ms at 0\.1 s, drawing \d+\.\d ms$/);
   assert.match(logged[2], /^picture speaking: \d+ frames, every \d+ ms, longest \d+ ms at \d+\.\d s, drawing \d+\.\d ms$/);
 });
+// For each listening ring: its radius, and how much of its own strength it shows (its alpha against the
+// alpha its place in the beat gives it).
+function fadedBy(rings) {
+  const L = lib('layout');
+  return rings.children.map((ring) => {
+    const radius = ring.scale.x * 242, p = (L.listening.from - radius) / L.listening.shrink, full = 1.5 * p * (1 - p);
+    return [radius, full > 0.01 ? ring.alpha / full : 1];
+  });
+}
+test('from listening to searching the rings fade out, the glass fades in and grows from the middle, the question fades in', () => {
+  const { scene, parent, step } = setup(), L = lib('layout');
+  const layer = parent.children[0], rings = layer.children[0], lens = layer.children[6], words = layer.children.at(-1);
+  scene.listening(lines.ASK);
+  for (let i = 0; i < 40; i++) step(33);
+  scene.searching('who?');
+  assert.equal(rings.visible, true, 'the rings are still there');
+  assert.ok(lens.alpha < 0.01 && words.alpha < 0.01, 'the glass and the question start unseen');
+  assert.ok(Math.abs(lens.position.x - L.earth.x) < 1, 'in the middle');
+  const before = fadedBy(rings);
+  step(33); step(33); step(33);                             // 0.1 s
+  const after = fadedBy(rings);
+  after.forEach(([radius, share], i) => {
+    assert.ok(radius < before[i][0] || radius > L.listening.from - 1, 'the listening rings keep closing in');
+    assert.ok(share > 0 && share < before[i][1], 'and fade');
+  });
+  assert.ok(lens.alpha > 0 && lens.alpha < 0.5 && lens.scale.x < 0.9, 'the glass is coming, small');
+  for (let i = 0; i < 20; i++) step(33);                    // 0.76 s
+  assert.equal(rings.visible, false, 'the rings are gone');
+  assert.equal(lens.alpha, 1);
+  assert.equal(lens.scale.x, 1);
+  assert.equal(words.alpha, 1);
+});
+test('an answer that comes at once never shows the glass', () => {
+  const { scene, parent, step } = setup(), lens = parent.children[0].children[6];
+  scene.searching('who?');
+  scene.speaking('who?');
+  let most = 0;
+  for (let i = 0; i < 40; i++) { step(33); if (lens.visible) most = Math.max(most, lens.alpha); }
+  assert.equal(most, 0);
+  assert.equal(lens.visible, false);
+});
+test('an answer while the glass is still appearing: it leaves from where it was, without a jump', () => {
+  const { scene, parent, step } = setup(), lens = parent.children[0].children[6];
+  scene.searching('who?');
+  for (let i = 0; i < 6; i++) step(33);                     // 0.2 s: half grown
+  const alpha = lens.alpha, size = lens.scale.x;
+  assert.ok(alpha > 0.1 && alpha < 0.9);
+  scene.speaking('who?');
+  assert.ok(Math.abs(lens.alpha - alpha) < 1e-9 && Math.abs(lens.scale.x - size) < 1e-9, 'no jump at the switch');
+  step(33);
+  assert.ok(lens.alpha < alpha && lens.scale.x < size, 'then it leaves');
+});
+test('an answer from memory right after listening: the listening rings still fade out', () => {
+  const { scene, parent, step } = setup(), L = lib('layout'), rings = parent.children[0].children[0];
+  scene.listening(lines.ASK);
+  for (let i = 0; i < 40; i++) step(33);
+  scene.searching('who?');
+  scene.speaking('who?');
+  step(33);
+  assert.ok(Math.max(...rings.children.map((r) => r.alpha)) > 0.05, 'not cut off');
+  assert.ok(rings.children.every((r) => r.scale.x * 242 <= L.listening.from), 'still the listening rings');
+  for (let i = 0; i < 20; i++) step(33);                    // 0.7 s: faded out, the voice not yet due
+  assert.ok(Math.max(...rings.children.map((r) => r.alpha)) < 0.01);
+  for (let i = 0; i < 30; i++) step(33);                    // 1.7 s: the answer's rings
+  assert.ok(Math.max(...rings.children.map((r) => r.alpha)) > 0.2);
+  assert.ok(rings.children.every((r) => r.scale.x * 242 >= L.speaking.from - 1), 'the speaking rings');
+});
