@@ -38,7 +38,7 @@ tools run on a current Node.
 | `look-it-up/lib/question.js`, `lib/lines.js` | the question's and answer's text, and everything Jibo says |
 | `look-it-up/lib/scene.js`, `lib/art.js`, `lib/world.js`, `lib/layout.js` | the moving picture, its painted parts, the map of the earth, and positions and colours |
 | `tests/mock-brave.mjs` | a stand-in for Brave's API |
-| `tools/` | packaging, the icon and the map of the earth (not shipped) |
+| `tools/` | packaging, the icon, lossless PNG compression and the map of the earth (not shipped) |
 
 ## Opening it from another skill
 

@@ -1,10 +1,10 @@
 {
   "name": "Look It Up",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "supported": "3.2.0",
   "type": "skill",
   "themes": false,
-  "buttonColor": "#25F2FB #107799",
+  "buttonColor": "#3765AB #1A2563",
   "permissions": ["microphone"],
   "phrases": [
     "search for",

@@ -1,26 +1,33 @@
 #!/usr/bin/env node
 // Development tool, not run on the robot: renders the store and menu icon, icon.png (330x330),
-// from an SVG glyph in a 200x200 box. Style of Jibo's own menu icons: a white
-// glyph with a soft long shadow towards the lower right, on a transparent background; BEacon draws
-// the coloured button (manifest buttonColor) behind it. The glyph is drawn on a 330x300 tile, centred on
+// from an SVG glyph in a 200x200 box. Style of Jibo's own menu icons: a glyph with a soft long
+// shadow towards the lower right, on a transparent background; BEacon draws the coloured button
+// (manifest buttonColor) behind it. The glyph is the skill's own earth (navy, cyan grid and rim) with a
+// white magnifying glass, so the icon looks like the screen. The glyph is drawn on a 330x300 tile, centred on
 // (165, 165), then placed 15 px down on the 330x330 canvas the 5x1 docs ask for: Jibo's menu centres
 // the icon on its button, so the glyph lands where a stock 330x300 icon's does.
+// The PNG is saved with the strongest lossless compression (slim-png.mjs).
 // Needs Playwright with Chromium:  node tools/make-icon.mjs [path/to/node_modules/playwright]
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { slim } from './slim-png.mjs';
 
-// The earth and a magnifying glass (white shapes; navy #2D2C3B for cut-outs).
-const GLYPH = `<defs><clipPath id="c"><circle cx="88" cy="96" r="66"/></clipPath>
-<mask id="cut"><rect width="200" height="200" fill="#fff"/><circle cx="128" cy="124" r="43" fill="#000"/></mask></defs>
+// The earth with its grid (navy, cyan) and a white magnifying glass with a sparkle; the glass's ring
+// is cut out of the earth.
+const GLYPH = `<defs><clipPath id="c"><circle cx="88" cy="96" r="63"/></clipPath>
+<mask id="cut"><rect width="200" height="200" fill="#fff"/><circle cx="132" cy="128" r="46" fill="#000"/></mask></defs>
 <g mask="url(#cut)">
-<circle cx="88" cy="96" r="66" fill="#fff"/>
-<g clip-path="url(#c)" fill="none" stroke="#2D2C3B" stroke-width="7">
-<ellipse cx="88" cy="96" rx="30" ry="66"/><path d="M88 30V162M20 66H156M20 96H156M20 126H156"/>
-</g></g>
-<circle cx="128" cy="124" r="36" fill="none" stroke="#fff" stroke-width="13"/>
-<path d="M155 151L183 179" stroke="#fff" stroke-width="20" stroke-linecap="round"/>`;
+<circle cx="88" cy="96" r="66" fill="#1A2563"/>
+<g clip-path="url(#c)" fill="none" stroke="#25F2FB" stroke-width="6">
+<ellipse cx="88" cy="96" rx="31.5" ry="63"/><path d="M88 33V159M25 64.5H151M25 96H151M25 127.5H151"/>
+</g>
+<circle cx="88" cy="96" r="63" fill="none" stroke="#25F2FB" stroke-width="7"/>
+</g>
+<circle cx="132" cy="128" r="36" fill="none" stroke="#fff" stroke-width="13"/>
+<path d="M120 102Q121.56 113.44 133 115Q121.56 116.56 120 128Q118.44 116.56 107 115Q118.44 113.44 120 102Z" fill="#fff"/>
+<path d="M160 156L184 180" stroke="#fff" stroke-width="20" stroke-linecap="round"/>`;
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -50,6 +57,6 @@ const data = await page.evaluate(async ({ white, black }) => {
   square.getContext('2d').drawImage(out, 0, (W - H) / 2);
   return square.toDataURL('image/png');
 }, { white: svg(false), black: svg(true) });
-writeFileSync(join(ROOT, 'icon.png'), Buffer.from(data.split(',')[1], 'base64'));
+writeFileSync(join(ROOT, 'icon.png'), slim(Buffer.from(data.split(',')[1], 'base64')));
 await browser.close();
 console.log('wrote icon.png (330x330)');

@@ -27,6 +27,7 @@ MIN_SUPPORTED = (3, 2, 0)                # BEam turns off skills made for an old
 PERMISSIONS = {'microphone', 'camera', 'background', 'local-network', 'jibo-apis', 'read-jibo-files',
                'edit-jibo-files', 'read-kb', 'edit-kb', 'run-programs'}
 ICON_SIZE = (330, 330)                   # 5x1 docs: square; the glyph sits 15 px low, as on a 330x300 stock icon
+BANNER_SIZE, MAX_BANNER = (1600, 900), 2 * 1024 * 1024     # 5x1 docs: 16:9, under 2 MB
 STORE_FILES = {'manifest.json': 'manifest.json', 'icon.png': 'icon.png', 'README.md': 'README.md'}
 OPTIONAL_FILES = {'banner.png': 'banner.png'}
 
@@ -58,6 +59,9 @@ def check_package():
         sys.exit(f'package main {main} is missing')
     if png_size(HERE / 'icon.png') != ICON_SIZE:
         sys.exit(f'icon.png must be {ICON_SIZE[0]}x{ICON_SIZE[1]}')
+    banner = HERE / 'banner.png'
+    if banner.is_file() and (png_size(banner) != BANNER_SIZE or banner.stat().st_size >= MAX_BANNER):
+        sys.exit(f'banner.png must be {BANNER_SIZE[0]}x{BANNER_SIZE[1]} and under 2 MB')
     return manifest
 
 
