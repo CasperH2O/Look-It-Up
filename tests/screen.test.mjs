@@ -31,7 +31,7 @@ test('a question in the phrase: search, answer, close', async () => {
   const { skill, log } = setup();
   skill.open(launch('who is the king'));
   await flush();
-  assert.deepEqual(log, ['searching who is the king', 'ask en who is the king', 'speaking who is the king', 'say Felipe VI.']);
+  assert.deepEqual(log, ['ask en who is the king', 'searching who is the king', 'speaking who is the king', 'say Felipe VI.']);
   assert.equal(skill.exits, 1);
 });
 test('no question: ask, listen once, then search', async () => {
@@ -202,7 +202,28 @@ test('a view that fails to open leaves; a close before it is open reports an err
   const opening = setup({ add: 'never' });
   opening.skill.open(launch('who'));
   assert.ok(await close(opening.skill) instanceof Error);
-  assert.deepEqual([opening.skill.view, opening.skill.session, opening.log], [null, null, []]);
+  assert.deepEqual([opening.skill.view, opening.skill.session, opening.log], [null, null, ['ask en who', 'cancel ask']]);
+  await close(failing.skill);                               // Be closes the skill after its exit
+  assert.deepEqual([failing.log, failing.hotword.size], [['ask en who', 'cancel ask'], 0], 'the search stops with it');
+});
+test('a question in the phrase is sent while the screen still appears; without one, or with a problem, nothing is', async () => {
+  const opening = setup({ add: 'never', result: 'never' });
+  opening.skill.open(launch('who'));
+  assert.deepEqual(opening.log, ['ask en who']);
+  assert.equal(opening.hotword.size, 1, '"Hey Jibo" is watched from then on');
+  const asking = setup({ add: 'never' });
+  asking.skill.open(launch(''));
+  const limited = setup({ add: 'never', problem: 'daily-limit' });
+  limited.skill.open(launch('who'));
+  const broken = setup({ add: 'never', own: 'throws' });
+  broken.skill.open(launch('who'));
+  assert.deepEqual([asking.log, limited.log, broken.log], [[], [], []]);
+});
+test('"Hey Jibo" while the screen still appears: the search stops and the skill leaves', async () => {
+  const { skill, log, hotword } = setup({ add: 'never', result: 'never' });
+  skill.open(launch('who'));
+  [...hotword].forEach((heard) => heard());
+  assert.deepEqual([log, skill.exits, hotword.size], [['ask en who', 'cancel ask'], 1, 0]);
 });
 test('a view on top of ours: only our own is taken away', async () => {
   const { skill, views, log } = setup({ result: 'never' });
@@ -216,4 +237,24 @@ test('a view on top of ours: only our own is taken away', async () => {
   assert.equal(await close(skill), undefined);
   assert.deepEqual([destroyed === own, top.pausedParent === below, views.currentView === top, skill.view], [true, true, true, null]);
   assert.equal(log.at(-1), 'picture gone');
+});
+test('an answer that comes before the screen is up: searching, then speaking at once', async () => {
+  const { skill, views, log } = setup({ add: 'manual' });
+  skill.open(launch('who'));
+  await flush();
+  assert.deepEqual(log, ['ask en who']);
+  views.opened();
+  await flush();
+  assert.deepEqual(log, ['ask en who', 'searching who', 'speaking who', 'say Felipe VI.']);
+  assert.equal(skill.exits, 1);
+});
+test('"Hey Jibo" while the screen appears, and the screen is up before Be closes: nothing is said', async () => {
+  const { skill, views, log, hotword } = setup({ add: 'manual', result: { ok: false, problem: 'unreachable' } });
+  skill.open(launch('who'));
+  [...hotword].forEach((heard) => heard());
+  views.opened();
+  await flush();
+  assert.ok(!log.some((entry) => entry.startsWith('say')), log.join(', '));
+  await close(skill);
+  assert.deepEqual([skill.exits, hotword.size], [1, 0]);
 });

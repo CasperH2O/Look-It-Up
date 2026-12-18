@@ -34,6 +34,8 @@ export function fakeViews(options = {}) {
       if (options.addView) {
         if (views.add === 'fail') failed();
         else if (views.add === 'ok') { views.currentView = options.addView; done(); }
+        // 'manual': the screen appears when the test calls views.opened().
+        else if (views.add === 'manual') views.opened = () => { views.currentView = options.addView; done(); };
         return;
       }
       if (typeof views.remove === 'number') { setTimeout(() => { views.currentView = null; done(); }, views.remove); return; }

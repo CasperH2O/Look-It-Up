@@ -52,6 +52,7 @@ module.exports = function createScreen(jibo, BeSkill, deps) {
             this.leaving = false;
             if (!views || !views.createView || !views.changeView) { this.leave(); return; }
             var session = this.session = {scene: null, cancel: null, endSpeech: null, unwatch: null};
+            var question = fromLaunch(result), early = question ? this.searchEarly(session, question) : null;
             var view = this.view = views.createView('View', {componentConfigs: [],
                 viewConfig: {type: 'View', id: 'look-it-up', category: 'gui', ignoreSwipeDown: true, transitionStageOnly: true}});
             view.viewStateStacked = true;
@@ -61,7 +62,7 @@ module.exports = function createScreen(jibo, BeSkill, deps) {
                     if (self.session !== session) return;
                     self.diagnostics.info('opened');
                     self.mount(session, view);
-                    self.run(session, fromLaunch(result));
+                    self.run(session, question, early);
                 },
                 function () {
                     self.diagnostics.warn('the view failed to open');
@@ -79,11 +80,21 @@ module.exports = function createScreen(jibo, BeSkill, deps) {
             try { session.scene[state](value); } catch (error) { this.diagnostics.warn('picture:', error && error.message || error); }
         }
 
+        // A question that came with the opening is sent at once, while the screen appears (D63).
+        // Null when run() has something to say first (no key, the limit) or the service fails.
+        searchEarly(session, question) {
+            try {
+                var service = findService(this.diagnostics);
+                return service.problem() ? null : {service: service, asked: this.search(session, service, question)};
+            } catch (error) { return null; }
+        }
         // One question from start to end. Each step stops quietly once the skill is closing.
-        run(session, question) {
+        // early: the search searchEarly() started, if any.
+        run(session, question, early) {
             var self = this;
             function active() { return self.session === session; }
             Promise.resolve().then(function () {
+                if (early) return self.answer(session, early.service, question, early.asked);
                 var service = findService(self.diagnostics), problem = service.problem();
                 if (problem) return self.explain(session, problem);
                 return Promise.resolve(question || self.hear(session)).then(function (asked) {
@@ -110,11 +121,16 @@ module.exports = function createScreen(jibo, BeSkill, deps) {
                 });
             });
         }
-        answer(session, service, question) {
+        search(session, service, question) {
+            var asked = service.ask({question: question, language: 'en', track: function (cancel) { session.cancel = cancel; }});
+            this.watchHeyJibo(session);
+            return asked;
+        }
+        // asked: the search, when it is already under way.
+        answer(session, service, question, asked) {
             var self = this;
             this.show(session, 'searching', question);
-            this.watchHeyJibo(session);
-            return service.ask({question: question, language: 'en', track: function (cancel) { session.cancel = cancel; }}).then(function (result) {
+            return (asked || this.search(session, service, question)).then(function (result) {
                 session.cancel = null;
                 if (self.session !== session || self.leaving) return null;
                 session.unwatch();
