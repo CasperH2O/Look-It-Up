@@ -39,8 +39,12 @@ var LANGUAGES = {
     nl: {name: 'Dutch', country: 'nl', words: {and: 'en', less: 'minder dan', more: 'meer dan', to: 'tot', about: 'ongeveer'}},
     fr: {name: 'French', country: 'fr', words: {and: 'et', less: 'moins de', more: 'plus de', to: '\u00e0', about: 'environ'}}
 };
+// A code of LANGUAGES, or 'en' for any other.
+function knownLanguage(code) {
+    return Object.prototype.hasOwnProperty.call(LANGUAGES, code) ? code : 'en';
+}
 function languageOf(code) {
-    return Object.prototype.hasOwnProperty.call(LANGUAGES, code) ? LANGUAGES[code] : LANGUAGES.en;
+    return LANGUAGES[knownLanguage(code)];
 }
 
 // Control, zero-width and direction characters: Jibo's speech and the screen must not get them.
@@ -112,5 +116,5 @@ function forSpeech(answer, language) {
     return all[0].slice(0, ANSWER_MAX - 1).replace(/\s+\S*$/, '').replace(/[,;:]+$/, '') + '.';
 }
 
-module.exports = {ASK: ASK, NOT_HEARD: NOT_HEARD, NO_SOURCE: NO_SOURCE, PROBLEMS: PROBLEMS, NOTICES: NOTICES, ANSWER_MAX: ANSWER_MAX,
+module.exports = {knownLanguage: knownLanguage, ASK: ASK, NOT_HEARD: NOT_HEARD, NO_SOURCE: NO_SOURCE, PROBLEMS: PROBLEMS, NOTICES: NOTICES, ANSWER_MAX: ANSWER_MAX,
     LANGUAGES: LANGUAGES, CONTROL: CONTROL, withInstruction: withInstruction, forSpeech: forSpeech};

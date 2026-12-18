@@ -7,8 +7,9 @@ Layout, as the 5x1 documentation (docs.5x1.com) asks: manifest.json, icon.png, a
 banner.png and README.md at the root, where README.md is the store text that the 5x1 Store reads from
 the repository (BEacon's simple Markdown: headings, paragraphs, flat lists, bold; no tables;
 DEVELOPMENT.md stays out), and one package folder holding the @be/<skill> asset-pack with its
-JavaScript main. Nothing is built on the robot, so the ZIP carries everything. The ZIP is deterministic (sorted entries, fixed timestamps, no exec
-bits) and checked against BEacon's limits: 32 MB compressed, 64 MB expanded, 1,024 entries.
+JavaScript main. Nothing is built on the robot, so the ZIP carries everything. The ZIP is
+deterministic (sorted entries, fixed timestamps, no exec bits) and checked against BEacon's limits:
+32 MB compressed, 64 MB expanded, 1,024 entries.
 """
 import argparse
 import hashlib

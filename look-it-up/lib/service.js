@@ -2,7 +2,7 @@
 // What the screen asks: one question in, one result out.
 //
 //   service.problem()    -> null, 'no-key' or 'daily-limit': why a question would not be sent now
-//   service.ask({question, language: a lines.LANGUAGES name (the answer's), track: function (cancel) {}})
+//   service.ask({question, language: a key of lines.LANGUAGES, en, nl or fr (the answer's), track: function (cancel) {}})
 //     -> Promise that always resolves:
 //        {ok: true, answer, hosts, untrusted: true, notice}    an answer, at most 420 characters;
 //                                                              no hosts: Brave named no source for it
@@ -105,7 +105,7 @@ module.exports = function createService(options) {
         ask: function (request) {
             request = request || {};
             var question = clean(request.question), settings = options.readSettings();
-            var language = Object.prototype.hasOwnProperty.call(lines.LANGUAGES, request.language) ? request.language : 'en';
+            var language = lines.knownLanguage(request.language);
             if (!question) return Promise.resolve(refuse('no-question'));
             if (!settings.apiKey) return Promise.resolve(refuse('no-key'));
             var key = [language, settings.safeSearch, question.toLowerCase()].join('|');

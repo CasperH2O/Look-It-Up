@@ -5,19 +5,30 @@ import assert from 'node:assert/strict';
 import { lib, quiet } from './helpers.mjs';
 const createScene = lib('scene'), lines = lib('lines');
 
-// PIXI 4.6.2's text measuring in short, every letter 20 px wide: greedy wrapping, and a word wider than
-// a line broken by letters (breakWords).
+// PIXI 4.6.2's TextMetrics.wordWrap with every letter 20 px wide, its quirk included: a word wider than a
+// line is broken by letters (breakWords), and the space before it is not counted, so that line can be
+// one space wider than the width.
 const letters = (text) => text.length * 20;
 function wrapText(text, style) {
-  const lines = [''], fits = (line) => letters(line) <= style.wordWrapWidth;
-  for (const word of text.split(' ')) {
-    const pieces = style.breakWords && !fits(word) ? [...word] : [word];
-    pieces.forEach((piece, k) => {
-      const last = lines.length - 1, longer = lines[last] + (k === 0 && lines[last] ? ' ' : '') + piece;
-      if (fits(longer) || !lines[last]) lines[last] = longer;
-      else lines.push(piece);
-    });
-  }
+  const width = style.wordWrapWidth, lines = [''];
+  let left = width;
+  text.split(' ').forEach((word, j) => {
+    if (style.breakWords && letters(word) > width) {
+      [...word].forEach((letter, c) => {
+        if (letters(letter) > left) { lines.push(letter); left = width - letters(letter); return; }
+        if (c === 0 && j > 0) lines[lines.length - 1] += ' ';
+        lines[lines.length - 1] += letter;
+        left -= letters(letter);
+      });
+    } else if (j === 0 || letters(' ' + word) > left) {
+      if (j > 0) lines.push('');
+      lines[lines.length - 1] += word;
+      left = width - letters(word);
+    } else {
+      lines[lines.length - 1] += ' ' + word;
+      left -= letters(' ' + word);
+    }
+  });
   return lines;
 }
 
@@ -71,7 +82,8 @@ test('the words are wrapped to the width of their block and drawn with the style
   scene.searching('word '.repeat(80).trim()); step(40);
   scene.speaking('a'.repeat(200)); step(40);
   scene.problem(lines.PROBLEMS['bad-key']); step(40);
-  const [question, long, title, body] = made.texts.map((text, i) => ({ lines: text.split('\n'), style: made.styles[i] }));
+  scene.searching('hi ' + 'a'.repeat(200)); step(40);
+  const [question, long, title, body, after] = made.texts.map((text, i) => ({ lines: text.split('\n'), style: made.styles[i] }));
   for (const [block, spec] of [[question, L.question], [long, L.question], [body, L.body]]) {
     assert.ok(block.lines.length <= spec.lines && block.lines.every((line) => letters(line) <= spec.width));
     assert.ok(made.measured.has(block.style), 'measured with the style it is drawn with');
@@ -79,6 +91,7 @@ test('the words are wrapped to the width of their block and drawn with the style
   }
   assert.equal(long.lines.length, 3, 'one long word is broken by letters');
   assert.ok(long.lines[2].endsWith('\u2026\u201D'));
+  assert.ok(after.lines.every((line) => letters(line) <= L.question.width + letters(' ')), 'at most a space over');
   assert.equal(body.lines.length, 2);
   assert.equal(title.style.fontWeight, 'bold');
   assert.equal(body.style.fontWeight, 'normal');

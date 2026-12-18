@@ -36,7 +36,8 @@ tools run on a current Node.
 | `look-it-up/lib/day.js` | today's date where Jibo lives |
 | `look-it-up/lib/listen.js` | hears one question |
 | `look-it-up/lib/question.js`, `lib/lines.js` | the question's and answer's text, and everything Jibo says |
-| `look-it-up/lib/scene.js`, `lib/art.js`, `lib/world.js`, `lib/layout.js` | the moving picture, its painted parts, the map of the earth, and positions and colours |
+| `look-it-up/lib/scene.js`, `lib/earth.js`, `lib/art.js`, `lib/world.js` | the moving picture, the turning earth, its painted parts and the map of the earth |
+| `look-it-up/lib/layout.js` | positions, colours and timings, and how a text block is cut to its lines |
 | `tests/mock-brave.mjs` | a stand-in for Brave's API |
 | `tools/` | packaging, the icon, lossless PNG compression and the map of the earth (not shipped) |
 
