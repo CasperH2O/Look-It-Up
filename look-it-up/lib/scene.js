@@ -2,15 +2,40 @@
 // What is on the screen: the digital earth with, per state, the sweeping magnifying glass
 // (searching), rings going out (speaking) or closing in (listening), or dimmed with a coloured ring
 // (a problem), and the words below. One PIXI layer inside the skill's view; it moves until destroy().
-var layout = require('./layout'), createArt = require('./art'), wrap = require('./question').wrap;
+var layout = require('./layout'), createArt = require('./art'), world = require('./world'), wrap = require('./question').wrap;
 
 var TAU = Math.PI * 2;
 var FRAME_MS = 30;              // the earth moves at most this often (about 30 times a second)
 var RINGS = 3;
 var MERIDIANS = 6;
 var ERRORS_MAX = 30;            // bad frames in a row before the picture stands still
+var LAND_MARGIN = 10;           // px of the earth: the faint land of a dot just outside the glass still shows
 
 function frac(x) { return x - Math.floor(x); }
+
+// Where each dot of land lies on the globe: its longitude in radians, and the sine and cosine of its
+// latitude (rows are evenly spaced in the sine, world.js).
+var PLACES = [];
+world.forEach(function (row, j) {
+    var sin = 1 - 2 * (j + 0.5) / world.length, cos = Math.sqrt(1 - sin * sin);
+    for (var i = 0; i < row.length; i++) {
+        if (row[i] === '#') PLACES.push({lon: TAU * ((i + 0.5) / row.length - 0.5), y: -sin, cos: cos});
+    }
+});
+
+// For every place, at turn `rot`: how much it faces us (the cosine of its longitude seen from the
+// middle, 0 or less on the far side) and x, both earths' share, worked out once a turn.
+var seen = {rot: null, facing: new Float32Array(PLACES.length), x: new Float32Array(PLACES.length)};
+function project(rot) {
+    if (seen.rot === rot) return seen;
+    seen.rot = rot;
+    PLACES.forEach(function (place, i) {
+        var away = place.lon + TAU * rot;
+        seen.facing[i] = Math.cos(away);
+        seen.x[i] = place.cos * Math.sin(away);
+    });
+    return seen;
+}
 
 // deps: {PIXI, document, parent: the view's PIXI stage, log}; tests: {now(), frame(fn)}.
 module.exports = function createScene(deps) {
@@ -37,22 +62,45 @@ module.exports = function createScene(deps) {
         return g;
     }
 
-    var pictures = {sphere: art.sphere(), map: art.map(), rim: art.rim()};
-    // An earth with (0, 0) in its middle. turnTo() moves the map and the meridians.
+    var pictures = {sphere: art.sphere(), parallels: art.parallels(), land: art.land(), dot: art.dot(), rim: art.rim()};
+    // An earth with (0, 0) in its middle. turnTo() turns the land and the meridians: each dot is placed
+    // where it lies on the sphere and narrowed as it turns away (D53), so the land curves round.
     function createEarth(parent) {
         var all = group(parent);
         sprite(pictures.sphere, all);
+        // Inside the mask, bottom to top: the faint land, the grid (parallels and meridians), the dots.
+        var map = group(all), lands = group(map);
+        sprite(pictures.parallels, map);
         var lines = new PIXI.Graphics();
-        all.addChild(lines);
-        var map = group(all), period = art.period;
-        var copies = [-1, 0, 1].map(function () { return sprite(pictures.map, map); });
+        map.addChild(lines);
+        var dots = group(map), turned = null, tints = {};
+        var marks = PLACES.map(function (place) {
+            var y = E.r * place.y, land = sprite(pictures.land, lands, 0, y);
+            if (!(y in tints)) tints[y] = art.landTint(y);      // one colour a row
+            land.tint = tints[y];
+            return {y: y, land: land, dot: sprite(pictures.dot, dots, 0, y)};
+        });
         map.mask = disc(all, E.r - 1);
         maps.push(map);
         sprite(pictures.rim, all);
         return {
             all: all,
-            turnTo: function (rot) {
-                copies.forEach(function (copy, i) { copy.x = (frac(rot) + i - 1) * period; });
+            // rot: what faces us, in turns (layout.js); 0 is Greenwich. window, when given: only the land
+            // within {x, y, r} of this earth is shown (what the glass shows of it).
+            turnTo: function (rot, window) {
+                if (rot === turned && !window) return;
+                var at = project(rot);
+                marks.forEach(function (mark, i) {
+                    var facing = at.facing[i], x = E.r * at.x[i], show = facing > 0;
+                    if (show && window) show = Math.pow(x - window.x, 2) + Math.pow(mark.y - window.y, 2) < window.r * window.r;
+                    mark.land.visible = mark.dot.visible = show;
+                    if (!show) return;
+                    mark.land.x = mark.dot.x = x;
+                    mark.land.scale.x = pictures.land.scale * facing;
+                    mark.dot.scale.x = pictures.dot.scale * facing;
+                });
+                if (rot === turned) return;
+                turned = rot;
                 lines.clear();
                 lines.lineStyle(3, 0x25F2FB, 0.3);
                 for (var k = 0; k < MERIDIANS; k++) {
@@ -146,7 +194,7 @@ module.exports = function createScene(deps) {
         var x = S.sweepX * Math.sin(TAU * p), y = S.sweepY * Math.sin(TAU * 2 * p + 0.6) - S.lift;
         lens.position.set(E.x + x, E.y + y);
         enlarged.all.position.set(-x * S.zoom, -y * S.zoom);
-        enlarged.turnTo(turn);
+        enlarged.turnTo(turn, {x: x, y: y, r: S.lensR / S.zoom + LAND_MARGIN});
         var size = (22 + 9 * Math.sin(TAU * 3 * p)) / 32;
         sparkle.scale.set(size, size);
     }

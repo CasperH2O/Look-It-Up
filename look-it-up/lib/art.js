@@ -4,9 +4,12 @@
 var layout = require('./layout'), world = require('./world');
 
 var SCALE = 1.5;                // the glass enlarges the earth, so it is painted larger than shown
-var PERIOD = 4;                 // the map goes round in this many earth radii: half of it faces us
 var DOT = 0.29, LAND = 0.8;     // radius of a dot and of the faint land around it, in dot distances
+var SPHERE = '#05071A', SPHERE_BLUE = 0.55, LAND_BLUE = 0.5;
 var TAU = Math.PI * 2;
+
+function rgb(hex) { return [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); }); }
+function mix(a, b, share) { return a + (b - a) * share; }
 
 module.exports = function createArt(PIXI, document) {
     var textures = [];
@@ -44,14 +47,19 @@ module.exports = function createArt(PIXI, document) {
         return fill;
     }
     var R = layout.earth.r, L = layout.searching.lensR, cyan = layout.gradient.cyan;
+    var step = 2 * R / world.length;    // the distance between rows of dots
 
     return {
-        period: PERIOD * R,
-        // The sphere with its parallels, under everything that turns.
+        // The bare sphere, under everything that turns.
         sphere: function () {
             return paint(2 * R + 8, 2 * R + 8, SCALE, function (ctx) {
-                disc(ctx, R, '#05071A');
-                disc(ctx, R, vertical(ctx, R, layout.gradient.blue), 0.55);
+                disc(ctx, R, SPHERE);
+                disc(ctx, R, vertical(ctx, R, layout.gradient.blue), SPHERE_BLUE);
+            });
+        },
+        // The parallels, over the faint land and under its dots, so they show on the continents too.
+        parallels: function () {
+            return paint(2 * R + 8, 2 * R + 8, SCALE, function (ctx) {
                 ctx.save();
                 ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.clip();
                 ctx.strokeStyle = layout.color.accent; ctx.globalAlpha = 0.3; ctx.lineWidth = 3;
@@ -61,25 +69,19 @@ module.exports = function createArt(PIXI, document) {
                 ctx.restore();
             });
         },
-        // The whole world once: its land filled faintly and covered in dots.
-        map: function () {
-            var step = PERIOD * R / world[0].length;
-            return paint(PERIOD * R, 2 * R, SCALE, function (ctx) {
-                function dots(r, fill, alpha) {
-                    ctx.globalAlpha = alpha; ctx.fillStyle = fill;
-                    ctx.beginPath();
-                    world.forEach(function (row, j) {
-                        for (var i = 0; i < row.length; i++) {
-                            if (row[i] !== '#') continue;
-                            var x = (i + 0.5 - row.length / 2) * step, y = (j + 0.5 - world.length / 2) * step;
-                            ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU);
-                        }
-                    });
-                    ctx.fill();
-                }
-                dots(LAND * step, layout.gradient.blue[0], 0.5);
-                dots(DOT * step, '#2BEFDC', 1);
-            });
+        // A dot of land, cyan.
+        dot: function () { return paint(2 * DOT * step + 2, 2 * DOT * step + 2, SCALE, function (ctx) { disc(ctx, DOT * step, '#2BEFDC'); }); },
+        // The faint land around a dot, white so that scene.js can tint it with landTint().
+        land: function () { return paint(2 * LAND * step + 2, 2 * LAND * step + 2, SCALE, function (ctx) { disc(ctx, LAND * step, '#FFFFFF'); }); },
+        // The land's colour at height y as 0xRRGGBB for a sprite's tint: the faint blue over the sphere
+        // there, as one opaque colour, so that where the land of neighbouring dots overlaps it stays even.
+        landTint: function (y) {
+            var t = Math.min(1, Math.max(0, (y + R) / (2 * R))), sphere = rgb(SPHERE);
+            var top = rgb(layout.gradient.blue[0]), bottom = rgb(layout.gradient.blue[1]);
+            return [0, 1, 2].reduce(function (tint, k) {
+                var under = mix(sphere[k], mix(top[k], bottom[k], t), SPHERE_BLUE);
+                return tint * 256 + Math.round(mix(under, top[k], LAND_BLUE));
+            }, 0);
         },
         // The shadow on the sphere and its bright rim, over everything that turns.
         rim: function () {

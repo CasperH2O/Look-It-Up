@@ -1,6 +1,6 @@
 'use strict';
 // The owner's choices from BEacon's Settings popup (manifest "settings"), read at every question so
-// a change counts at once (runAlways only when Jibo starts). The ids and defaults here equal the manifest's.
+// a change counts at once. The ids and defaults here equal the manifest's.
 var fs = require('fs');
 
 var FILE = '/opt/jibo/Knowledge/look-it-up/settings.json';
@@ -14,7 +14,6 @@ function parse(values) {
     return {
         apiKey: typeof values.apiKey === 'string' ? values.apiKey.trim() : '',
         safeSearch: values.safeSearch !== false,
-        runAlways: values.runAlways === true,
         dailyLimit: inRange ? limit : LIMIT.fallback
     };
 }

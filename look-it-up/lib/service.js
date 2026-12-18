@@ -1,6 +1,5 @@
 'use strict';
-// What Look It Up offers its own screen and, as global.lookItUpService, other skills (background.js).
-// Look that up at every call, because an update replaces it.
+// What the screen asks: one question in, one result out.
 //
 //   service.problem()    -> null, 'no-key' or 'daily-limit': why a question would not be sent now
 //   service.ask({question, language: 'en' | 'nl' | 'fr' (the answer's), track: function (cancel) {}})
@@ -16,18 +15,15 @@
 // a function that gives up on the question.
 var lines = require('./lines'), clean = require('./question').clean;
 
-var API_VERSION = 1;
 var LANGUAGES = ['en', 'nl', 'fr'];
 var CACHE_MAX = 20;             // answers
 var CACHE_MS = 5 * 60000;       // Brave's terms allow only transient storage
 
-// options: {version, log, budget, readSettings(), brave (lib/brave.js)}; tests: {cacheMs}.
-// Returns {api, stop}; stop() stays with whoever made it.
+// options: {log, budget, readSettings(), brave (lib/brave.js)}; tests: {cacheMs}. Returns the service.
 module.exports = function createService(options) {
     var log = options.log, budget = options.budget;
     var cache = new Map();      // question key -> {answer, hosts, timer}
     var job = null;             // the one request under way: {key, request, result, waiting, noticeTaken}
-    var stopped = false;
 
     function dueNotice() {
         var due = budget.dueNotice();
@@ -70,7 +66,7 @@ module.exports = function createService(options) {
                 'sources, cost', found.cost === null ? 'unknown' : found.cost);
             if (!answer) return refuse('nothing-found');
             // Without a source it is not kept: asked again, the same question often comes with one.
-            if (!stopped && found.hosts.length) remember(key, {answer: answer, hosts: found.hosts});
+            if (found.hosts.length) remember(key, {answer: answer, hosts: found.hosts});
             return success({answer: answer, hosts: found.hosts}, dueNotice());
         }).catch(function (error) {
             if (error.charged) budget.record(null);
@@ -105,9 +101,7 @@ module.exports = function createService(options) {
         });
     }
 
-    var api = {
-        apiVersion: API_VERSION,
-        version: options.version,
+    return {
         problem: function () {
             var settings = options.readSettings();
             if (!settings.apiKey) return 'no-key';
@@ -115,28 +109,19 @@ module.exports = function createService(options) {
         },
         ask: function (request) {
             request = request || {};
-            if (stopped) return Promise.resolve(refuse('unreachable'));
             var question = clean(request.question), settings = options.readSettings();
             var language = LANGUAGES.indexOf(request.language) >= 0 ? request.language : 'en';
             if (!question) return Promise.resolve(refuse('no-question'));
             if (!settings.apiKey) return Promise.resolve(refuse('no-key'));
             var key = [language, settings.safeSearch, question.toLowerCase()].join('|');
             if (cache.has(key)) return Promise.resolve(success(cache.get(key), dueNotice()));
+            // The screen cancels before it asks again, so these two only guard against overlapping requests.
             if (job && job.key === key) return wait(job, request.track);
             if (job) return Promise.resolve(refuse('busy'));
             if (overLimit(settings)) return Promise.resolve(refuse('daily-limit'));
             return wait(start(key, question, language, settings), request.track);
         },
         noticeSaid: function () { budget.noticeSaid(); }
-    };
-    return {
-        api: api,
-        stop: function () {
-            stopped = true;
-            cache.forEach(function (entry) { clearTimeout(entry.timer); });
-            cache.clear();
-            if (job) job.request.cancel();
-        }
     };
 };
 module.exports.CACHE_MAX = CACHE_MAX;

@@ -55,3 +55,22 @@ test('a layer the SDK destroyed first', () => {
   scene.destroy();
   assert.equal(made.freed, made.textures);
 });
+test('the land lies on the sphere: what faces us is where layout.js says, the far side is hidden, and it turns east', () => {
+  const { scene, parent, step } = setup(), L = lib('layout'), world = lib('world');
+  const places = world.flatMap((row) => [...row].map((c, i) => c === '#' && 2 * Math.PI * ((i + 0.5) / row.length - 0.5)).filter((lon) => lon !== false));
+  const groups = [];
+  const walk = (node) => { if (node.children.length === places.length) groups.push(node); node.children.forEach(walk); };
+  const facing = () => { groups.length = 0; walk(parent); return groups[1].children; };    // the big earth's dots
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  for (const [show, rot] of [[() => scene.listening(lines.ASK), L.earth.rest], [() => scene.problem(lines.PROBLEMS.busy), L.problem.rot]]) {
+    show(); step(40);
+    const dots = facing();
+    dots.forEach((dot, i) => assert.equal(dot.visible, Math.cos(places[i] + 2 * Math.PI * rot) > 0, 'only the near side'));
+    const middle = dots.map((dot, i) => [dot, i]).filter(([dot]) => dot.visible).sort((a, b) => Math.abs(a[0].x) - Math.abs(b[0].x))[0][1];
+    assert.ok(Math.abs(wrap(places[middle] + 2 * Math.PI * rot)) < 0.06, 'the longitude of rot is in the middle');
+  }
+  scene.speaking('who?'); step(40);
+  const dots = facing(), i = dots.findIndex((dot) => dot.visible && Math.abs(dot.x) < 20), before = dots[i].x;
+  step(300);
+  assert.ok(dots[i].x > before, 'land moves to the right as the earth turns');
+});

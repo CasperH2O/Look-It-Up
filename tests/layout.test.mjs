@@ -13,11 +13,17 @@ test('every text block stays inside the edge, with all its lines', () => {
     assert.ok(top >= L.screen.edge && top + lines * line <= L.screen.height - L.screen.edge, name);
   }
 });
-test('the land on the earth is a whole map: rows of one length that go round once', () => {
-  const world = lib('world'), dots = world.join('').replace(/[^#]/g, '').length / (world.length * world[0].length);
-  assert.ok(world.every((row) => row.length === world[0].length && /^[#.]+$/.test(row)));
-  assert.equal(world[0].length, 2 * world.length, 'half of it faces us, as wide as it is high');
-  assert.ok(dots > 0.2 && dots < 0.4, 'about 29% of the earth is land');
+test('the land on the earth is a whole globe: dots as far apart sideways as up and down, where they face us', () => {
+  const world = lib('world'), equator = world[world.length / 2].length;
+  assert.ok(world.every((row) => /^[#.]+$/.test(row)));
+  world.forEach((row, j) => {
+    const sin = 1 - 2 * (j + 0.5) / world.length, across = 2 * Math.PI * Math.sqrt(1 - sin * sin) / row.length, down = 2 / world.length;
+    assert.ok(Math.abs(across / down - 1) < 0.05, 'row ' + j);
+  });
+  assert.equal(equator, Math.round(Math.PI * world.length));
+  // Every row is an equal share of the globe's surface, so land is counted per row.
+  const land = world.reduce((sum, row) => sum + row.replace(/[^#]/g, '').length / row.length, 0) / world.length;
+  assert.ok(land > 0.2 && land < 0.4, 'about 29% of the earth is land');
 });
 test('the earth, the glass and the problem ring stay inside the edge and above the words', () => {
   // The handle ends 1.95 glass radii from the middle, at 45 degrees, and is 0.3 wide.

@@ -19,9 +19,7 @@ function setup({ remove, add, problem = null, result = ANSWER, heard = { text: '
     request.track(() => { log.push('cancel ask'); });
     return result === 'never' ? new Promise(() => {}) : result === 'throws' ? Promise.reject(Error('x')) : Promise.resolve(result);
   } };
-  const made = [], createInstance = () => { made.push(1); if (own === 'throws') throw Error('x'); return { api: service, stop() {} }; };
-  if (own) delete global.lookItUpService;
-  else global.lookItUpService = service;
+  const made = [], createInstance = () => { made.push(1); if (own === 'throws') throw Error('x'); return service; };
   const listen = () => ({ cancel: () => log.push('cancel listen'), promise: heard === 'never' ? new Promise((r) => { hold.heard = r; }) : Promise.resolve(heard) });
   const Skill = createScreen(jibo, FakeBeSkill, { closeMs: 20, speakMs: 20, listen, createInstance, scene: scene ? () => picture : () => { throw Error('no PIXI'); } });
   return { skill: new Skill(), views, log, hold, hotword, made, service };
@@ -94,8 +92,8 @@ test('interrupted ("Hey Jibo"): nothing more is said or heard, and it closes', a
   assert.equal(answering.log.at(-1), 'say Felipe VI.');
   assert.equal(asking.skill.exits + answering.skill.exits, 2);
 });
-test('without the shared service the screen makes its own, once, and leaves it private', async () => {
-  const { skill, log, made, service } = setup({ own: true });
+test('the screen makes its service once and keeps it private', async () => {
+  const { skill, log, made } = setup();
   for (let i = 0; i < 2; i++) {
     skill.open(launch('who'));
     await flush();
@@ -104,11 +102,6 @@ test('without the shared service the screen makes its own, once, and leaves it p
   assert.equal(log.filter((line) => line === 'say Felipe VI.').length, 2);
   assert.equal(made.length, 1);
   assert.equal('lookItUpService' in global, false);
-  global.lookItUpService = service;
-  skill.open(launch('who'));
-  await flush();
-  await close(skill);
-  assert.equal(made.length, 1, 'the shared one when it is there');
 });
 test('without the service or the picture Jibo still says something and closes', async () => {
   const none = setup({ own: 'throws' });

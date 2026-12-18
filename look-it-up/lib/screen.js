@@ -9,7 +9,6 @@ var createLog = require('./log'), createScene = require('./scene'), listen = req
 var createInstance = require('./instance'), lines = require('./lines'), fromLaunch = require('./question').fromLaunch, clean = require('./question').clean;
 
 var CLOSE_MS = 3000;            // our own limit for removing the view, shorter than Be's 5 s force-close
-var SERVICE = 'lookItUpService';
 // A speech that never reports its end: the longest it can take, then we go on.
 var SPEAK_MS = 10000, SPEAK_LETTER_MS = 120;
 
@@ -20,12 +19,10 @@ module.exports = function createScreen(jibo, BeSkill, deps) {
     var closeMs = deps.closeMs || CLOSE_MS, speakMs = deps.speakMs || SPEAK_MS;
     var makeInstance = deps.createInstance || createInstance, own = null;
 
-    // The service other skills use when it runs (one count of questions, one request at a time), else our
-    // own, kept between openings for its answers of the last minutes.
+    // One service, kept between openings for its answers of the last minutes.
     function findService(log) {
-        if (global[SERVICE]) { own = null; return global[SERVICE]; }
         if (!own) own = makeInstance(jibo, log);
-        return own.api;
+        return own;
     }
 
     return class LookItUpSkill extends BeSkill {

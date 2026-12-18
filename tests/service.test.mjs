@@ -1,4 +1,4 @@
-// The service both doors use: key and limits first, one request at a time, a small short-lived
+// The service the screen uses: key and limits first, one request at a time, a small short-lived
 // cache, and a result for every question.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,8 +18,8 @@ function setup({ settings = {}, answer = async () => FOUND, cacheMs } = {}) {
     })]);
     return { promise, cancel };
   };
-  const service = createService({ version: '1.0.0', log: quiet, budget, readSettings: () => values, brave, cacheMs });
-  return { service, api: service.api, sent, budget, values };
+  const service = createService({ log: quiet, budget, readSettings: () => values, brave, cacheMs });
+  return { api: service, sent, budget, values };
 }
 test('an answer: cut for speech, marked as untrusted data, with its source hosts', async () => {
   const { api, sent } = setup();
@@ -132,20 +132,11 @@ test('safe search is part of what an answer is kept for', async () => {
   await api.ask({ question: 'who' });
   assert.deepEqual(sent.map((s) => s.safeSearch), [true, false]);
 });
-test('stop cancels the request and answers everything after it', async () => {
-  const { service, api, sent } = setup({ answer: () => new Promise(() => {}) });
-  const asked = api.ask({ question: 'who' });
-  service.stop();
-  await flush();
-  assert.equal((await asked).ok, false);
-  assert.equal((await api.ask({ question: 'who' })).problem, 'unreachable');
-  assert.equal(sent.length, 1);
-});
 test('the key is never in the log', async () => {
   const logged = [];
   const log = { info: (...a) => logged.push(a.join(' ')), warn: (...a) => logged.push(a.join(' ')) };
   const budget = createBudget({ file: temporaryFile('usage.json').path, today: () => '2030-05-30', log });
-  const run = (brave) => createService({ log, budget, brave, readSettings: () => ({ apiKey: 'secret-key', safeSearch: true, dailyLimit: 20 }) }).api.ask({ question: 'my question' });
+  const run = (brave) => createService({ log, budget, brave, readSettings: () => ({ apiKey: 'secret-key', safeSearch: true, dailyLimit: 20 }) }).ask({ question: 'my question' });
   await run(() => ({ promise: Promise.resolve(FOUND), cancel() {} }));
   await run(() => ({ promise: Promise.reject(Object.assign(Error('Brave answered 500'), { kind: 'unreachable' })), cancel() {} }));
   assert.equal(logged.length, 2);
