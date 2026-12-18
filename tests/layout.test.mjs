@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lib } from './helpers.mjs';
 const L = lib('layout');
+const fitsIn = (width) => (line) => line.length <= width;      // a font whose every letter is 1 wide
 
 test('every text block stays inside the edge, with all its lines', () => {
   for (const [name, spec] of Object.entries({ question: L.question, title: L.title, body: L.body })) {
@@ -32,4 +33,16 @@ test('the earth, the glass and the problem ring stay inside the edge and above t
   assert.ok(L.earth.y - L.earth.r - 14 >= L.screen.edge);
   assert.ok(lowest <= L.question.y - L.question.line * L.question.lines / 2);
   assert.ok(L.problem.y - L.problem.ringR - 4 >= L.screen.edge);
+});
+test('a text block keeps its lines when they fit, and its last line is cut with an ellipsis when not', () => {
+  assert.deepEqual(L.cutLines(['one two', 'three'], 3, fitsIn(7)), ['one two', 'three']);
+  assert.deepEqual(L.cutLines(['aaa', 'bbb', 'ccc', 'ddd'], 3, fitsIn(5)), ['aaa', 'bbb', 'ccc\u2026']);
+  assert.deepEqual(L.cutLines(['aaa bbb', 'ccc, ddd', 'eee'], 2, fitsIn(5)), ['aaa bbb', 'ccc\u2026'], 'after a word, no comma');
+  assert.deepEqual(L.cutLines(['abcdef', 'gh'], 1, fitsIn(4)), ['abc\u2026'], 'one long word is cut by letters');
+});
+test('the question keeps its closing quote when it is cut, and the cut always ends', () => {
+  const lines = L.cutLines(['\u201Caaa bbb', 'ccc ddd', 'eee\u201D'], 2, fitsIn(8), '\u201D');
+  assert.deepEqual(lines, ['\u201Caaa bbb', 'ccc\u2026\u201D']);
+  assert.ok(lines.every(fitsIn(8)));
+  assert.deepEqual(L.cutLines(['ab', 'cd', 'ef', 'gh'], 3, () => false), ['ab', 'cd', '\u2026']);
 });

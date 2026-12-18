@@ -1,7 +1,7 @@
 'use strict';
-// The classic Jibo look for 1280x720: colours, fonts, positions and timings. Colours and sizes come
-// from the 5x1 style tokens and are named after them; PROPOSED marks a value that is not stock. No
-// PIXI or DOM here, so it is unit tested directly.
+// The classic Jibo look for 1280x720: colours, fonts, positions and timings, and how a text block is
+// cut to its lines. Colours and sizes come from the 5x1 style tokens and are named after them;
+// PROPOSED marks a value that is not stock. No PIXI or DOM here, so it is unit tested directly.
 
 var color = {
     text: '#FFFFFF',            // color.text
@@ -16,6 +16,8 @@ var gradient = {
     amber: ['#FBC230', '#AC661E'],
     pink: ['#E81853', '#850F40']
 };
+// The earth's parallels and meridians, in color.accent.
+var grid = {width: 3, alpha: 0.3};
 var font = {title: 'Proxima Nova Soft', body: 'Proxima Nova Light'};   // typography.families
 
 var screen = {width: 1280, height: 720, edge: 52};      // the outer 52 px are darkened
@@ -32,5 +34,21 @@ var question = {x: 640, y: 580, size: 45, width: 1120, line: 54, lines: 3};     
 var title = {x: 640, y: 428, size: 64, width: 1120};                            // PROPOSED size
 var body = {x: 640, y: 507, size: 45, width: 1060, line: 56, lines: 2};         // y is the first line's
 
-module.exports = {color: color, gradient: gradient, font: font, screen: screen, earth: earth, searching: searching, speaking: speaking,
-    listening: listening, problem: problem, question: question, title: title, body: body};
+// The first `max` of a block's lines. When there are more, the last one shown is cut after a word
+// and ends with an ellipsis and `tail` (the question's closing quote), so that fits() still holds (D21).
+function cutLines(lines, max, fits, tail) {
+    if (lines.length <= max) return lines;
+    var end = '\u2026' + (tail || ''), last = lines[max - 1];
+    while (last && !fits(last + end)) {
+        if (last.indexOf(' ') > 0) last = last.replace(/ \S*$/, '');
+        else last = last.slice(0, -1);
+    }
+    return lines.slice(0, max - 1).concat(last.replace(/[\s,.;:]+$/, '') + end);
+}
+
+module.exports = {
+    color: color, gradient: gradient, grid: grid, font: font, screen: screen,
+    earth: earth, searching: searching, speaking: speaking, listening: listening, problem: problem,
+    question: question, title: title, body: body,
+    cutLines: cutLines
+};

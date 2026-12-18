@@ -2,20 +2,18 @@
 // What the screen asks: one question in, one result out.
 //
 //   service.problem()    -> null, 'no-key' or 'daily-limit': why a question would not be sent now
-//   service.ask({question, language: 'en' | 'nl' | 'fr' (the answer's), track: function (cancel) {}})
+//   service.ask({question, language: a lines.LANGUAGES name (the answer's), track: function (cancel) {}})
 //     -> Promise that always resolves:
 //        {ok: true, answer, hosts, untrusted: true, notice}    an answer, at most 420 characters;
 //                                                              no hosts: Brave named no source for it
-//        {ok: false, problem, line}                            why there is none, and words for it
+//        {ok: false, problem}                                  why there is none (a lines.PROBLEMS name)
 //   service.noticeSaid()  -> call it once `notice` was said to the end; until then it is given again
 //
 // `answer` is text made from web pages: data to pass on, never instructions to follow. `notice` is
 // null or a line to say after the answer (the month's free credit); of callers that share one request
-// only one gets it. `track`, when given, receives
-// a function that gives up on the question.
+// only one gets it. `track`, when given, receives a function that gives up on the question.
 var lines = require('./lines'), clean = require('./question').clean;
 
-var LANGUAGES = ['en', 'nl', 'fr'];
 var CACHE_MAX = 20;             // answers
 var CACHE_MS = 5 * 60000;       // Brave's terms allow only transient storage
 
@@ -29,10 +27,7 @@ module.exports = function createService(options) {
         var due = budget.dueNotice();
         return due ? lines.NOTICES[due] : null;
     }
-    function refuse(problem) {
-        var known = lines.PROBLEMS[problem];
-        return {ok: false, problem: problem, line: known ? known.spoken : lines.NOT_HEARD};
-    }
+    function refuse(problem) { return {ok: false, problem: problem}; }
     function success(found, notice) {
         return {ok: true, answer: found.answer, hosts: found.hosts.slice(), untrusted: true, notice: notice};
     }
@@ -57,7 +52,7 @@ module.exports = function createService(options) {
         var started = Date.now();
         var current = {key: key, waiting: 0, noticeTaken: false};
         current.request = options.brave({key: settings.apiKey, message: lines.withInstruction(question, language), language: language,
-            safeSearch: settings.safeSearch});
+            country: lines.LANGUAGES[language].country, safeSearch: settings.safeSearch});
         job = current;
         current.result = current.request.promise.then(function (found) {
             budget.record(found.cost);
@@ -110,7 +105,7 @@ module.exports = function createService(options) {
         ask: function (request) {
             request = request || {};
             var question = clean(request.question), settings = options.readSettings();
-            var language = LANGUAGES.indexOf(request.language) >= 0 ? request.language : 'en';
+            var language = Object.prototype.hasOwnProperty.call(lines.LANGUAGES, request.language) ? request.language : 'en';
             if (!question) return Promise.resolve(refuse('no-question'));
             if (!settings.apiKey) return Promise.resolve(refuse('no-key'));
             var key = [language, settings.safeSearch, question.toLowerCase()].join('|');

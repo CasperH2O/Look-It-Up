@@ -1,10 +1,9 @@
-// A question is clean and short before it leaves Jibo, and fits its three lines on the screen.
+// A question is clean and short before it leaves Jibo, and is taken from a launch phrase.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { lib } from './helpers.mjs';
-const { clean, fromLaunch, wrap, MAX } = lib('question');
-const chars = (text) => text.length;      // a font whose every letter is 1 wide
+const { clean, fromLaunch, MAX } = lib('question');
 
 test('control characters, line breaks and hidden characters go', () => {
   assert.equal(clean('  who\u0000 is\r\n the\u200b  king\u202e? '), 'who is the king ?');
@@ -37,15 +36,4 @@ test('every phrase with a question also works without it, because a pause can en
   const withQuestion = phrases.filter((phrase) => phrase.endsWith(' {question}'));
   assert.ok(withQuestion.length >= 4);
   for (const phrase of withQuestion) assert.ok(phrases.includes(phrase.replace(' {question}', '')), phrase);
-});
-test('wrap keeps lines within the width and cuts a fourth line with an ellipsis', () => {
-  assert.deepEqual(wrap('one two three', chars, 7, 3), ['one two', 'three']);
-  const lines = wrap('aaa bbb ccc ddd eee fff', chars, 5, 3);
-  assert.deepEqual(lines, ['aaa', 'bbb', 'ccc\u2026']);
-  assert.ok(wrap('many words that go on and on and on', chars, 9, 3).every((line) => line.length <= 9));
-});
-test('wrap splits a word wider than a line and always ends', () => {
-  assert.deepEqual(wrap('abcdefghij', chars, 4, 3), ['abcd', 'efgh', 'ij']);
-  assert.deepEqual(wrap('abc', () => 99, 4, 3), ['a', 'b', 'c']);
-  assert.equal(wrap('abcdef', () => 99, 4, 3).length, 3);
 });

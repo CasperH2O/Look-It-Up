@@ -5,8 +5,24 @@ import assert from 'node:assert/strict';
 import { lib, quiet } from './helpers.mjs';
 const createScene = lib('scene'), lines = lib('lines');
 
+// PIXI 4.6.2's text measuring in short, every letter 20 px wide: greedy wrapping, and a word wider than
+// a line broken by letters (breakWords).
+const letters = (text) => text.length * 20;
+function wrapText(text, style) {
+  const lines = [''], fits = (line) => letters(line) <= style.wordWrapWidth;
+  for (const word of text.split(' ')) {
+    const pieces = style.breakWords && !fits(word) ? [...word] : [word];
+    pieces.forEach((piece, k) => {
+      const last = lines.length - 1, longer = lines[last] + (k === 0 && lines[last] ? ' ' : '') + piece;
+      if (fits(longer) || !lines[last]) lines[last] = longer;
+      else lines.push(piece);
+    });
+  }
+  return lines;
+}
+
 function setup() {
-  const made = { textures: 0, freed: 0, texts: [] }, frames = [], clock = { t: 0 }, logged = [];
+  const made = { textures: 0, freed: 0, texts: [], styles: [], measured: new Set() }, frames = [], clock = { t: 0 }, logged = [];
   class Node {
     constructor() { this.children = []; this.transform = {}; this.parent = null; const point = () => ({ set(x, y) { this.x = x; this.y = y; } });
       this.position = point(); this.scale = point(); this.anchor = point(); this.pivot = point(); this.visible = true; }
@@ -15,10 +31,22 @@ function setup() {
     destroy() { if (!this.transform) throw Error('destroyed twice'); this.transform = null; this.children.forEach((c) => c.destroy()); }
   }
   class Graphics extends Node { beginFill() {} drawCircle() {} endFill() {} clear() {} lineStyle() {} drawEllipse() { if (!this.transform) throw Error('drawn after destroy'); } }
-  class Text extends Node { constructor(text) { super(); made.texts.push(text); } destroy() { if (this.parent) this.parent.removeChild(this); super.destroy(); } }
-  const PIXI = { Container: Node, Sprite: Node, Graphics, Text, Texture: { fromCanvas() { made.textures++; return { destroy() { made.freed++; } }; } } };
+  class Text extends Node {
+    constructor(text, style) { super(); made.texts.push(text); made.styles.push(style); }
+    destroy() { if (this.parent) this.parent.removeChild(this); super.destroy(); }
+  }
+  class TextStyle { constructor(options) { Object.assign(this, { wordWrap: false, breakWords: false }, options); } }
+  const TextMetrics = {
+    measureText(text, style, wordWrap) {
+      made.measured.add(style);
+      const lines = wordWrap || style.wordWrap ? wrapText(text, style) : text.split('\n');
+      return { lines, width: Math.max(...lines.map(letters)) };
+    }
+  };
+  const PIXI = { Container: Node, Sprite: Node, Graphics, Text, TextStyle, TextMetrics,
+    Texture: { fromCanvas() { made.textures++; return { destroy() { made.freed++; } }; } } };
   const gradient = { addColorStop() {} };
-  const context = new Proxy({}, { get: (o, key) => key in o ? o[key] : key === 'measureText' ? (text) => ({ width: text.length * 20 }) : () => gradient });
+  const context = new Proxy({}, { get: (o, key) => key in o ? o[key] : () => gradient });
   const document = { createElement: () => ({ getContext: () => context }) };
   const parent = new Node();
   const log = { ...quiet, info: (...words) => logged.push(words.join(' ')) };
@@ -37,6 +65,27 @@ test('every state draws, and its words replace the last ones', () => {
   assert.equal(made.texts[2], '\u201Cwho?\u201D');
   const words = parent.children[0].children.at(-1);
   assert.equal(words.children.length, 2, 'only the last problem\'s title and text');
+});
+test('the words are wrapped to the width of their block and drawn with the style they were measured with', () => {
+  const { scene, made, step } = setup(), L = lib('layout');
+  scene.searching('word '.repeat(80).trim()); step(40);
+  scene.speaking('a'.repeat(200)); step(40);
+  scene.problem(lines.PROBLEMS['bad-key']); step(40);
+  const [question, long, title, body] = made.texts.map((text, i) => ({ lines: text.split('\n'), style: made.styles[i] }));
+  for (const [block, spec] of [[question, L.question], [long, L.question], [body, L.body]]) {
+    assert.ok(block.lines.length <= spec.lines && block.lines.every((line) => letters(line) <= spec.width));
+    assert.ok(made.measured.has(block.style), 'measured with the style it is drawn with');
+    assert.equal(block.style.wordWrap, false, 'PIXI draws the lines as given');
+  }
+  assert.equal(long.lines.length, 3, 'one long word is broken by letters');
+  assert.ok(long.lines[2].endsWith('\u2026\u201D'));
+  assert.equal(body.lines.length, 2);
+  assert.equal(title.style.fontWeight, 'bold');
+  assert.equal(body.style.fontWeight, 'normal');
+});
+test('every colour of a problem has its ring', () => {
+  const { scene, step } = setup();
+  for (const problem of Object.values(lines.PROBLEMS)) assert.doesNotThrow(() => { scene.problem(problem); step(40); });
 });
 test('destroy stops the movement and frees every texture, once', () => {
   const { scene, parent, made, frames, step } = setup();

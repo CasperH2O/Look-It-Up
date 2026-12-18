@@ -46,4 +46,3 @@ module.exports = function listen(jibo, log, limitMs) {
     });
     return {promise: promise, cancel: function () { finish({text: '', failed: false}); }};
 };
-module.exports.heard = heard;

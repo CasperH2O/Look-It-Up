@@ -8,7 +8,7 @@ const ask = lib('brave');
 
 const mock = await startMock({ slowMs: 60 });
 test.after(() => mock.stop());
-const send = (question, more) => ask({ key: 'test-key', message: 'Be brief. Question: ' + question, language: 'en', safeSearch: true, transport: mock.transport, ...more });
+const send = (question, more) => ask({ key: 'test-key', message: 'Be brief. Question: ' + question, language: 'en', country: 'us', safeSearch: true, transport: mock.transport, ...more });
 const failed = async (question, more) => { try { await send(question, more).promise; } catch (error) { return error; } throw Error('no failure'); };
 
 test('one user message, streaming, with sources, strict safe search and the key in its header', async () => {
@@ -19,7 +19,7 @@ test('one user message, streaming, with sources, strict safe search and the key 
   assert.equal(headers['x-subscription-token'], 'test-key');
 });
 test('safe search off and another language', async () => {
-  await send('wie', { safeSearch: false, language: 'nl' }).promise;
+  await send('wie', { safeSearch: false, language: 'nl', country: 'nl' }).promise;
   const { body } = mock.requests.at(-1);
   assert.deepEqual([body.safesearch, body.language, body.country], ['off', 'nl', 'nl']);
 });

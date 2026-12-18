@@ -9,7 +9,6 @@ var ENDPOINT = 'https://api.search.brave.com/res/v1/chat/completions';
 var TIMEOUT_MS = 20000;
 var STREAM_MAX = 1024 * 1024;   // characters of one response
 var HOSTS_MAX = 5;
-var COUNTRY = {en: 'us', nl: 'nl', fr: 'fr'};
 
 // kind: 'bad-key', 'no-credit', 'unreachable' or 'cancelled'. charged: Brave may bill this question.
 function failure(kind, charged, message) {
@@ -53,7 +52,7 @@ function parse(body) {
     return {text: text.trim(), hosts: hosts, cost: cost};
 }
 
-// options: {key, message, language ('en', 'nl', 'fr'), safeSearch}; tests: {transport, timeoutMs}.
+// options: {key, message, language and country (Brave's codes), safeSearch}; tests: {transport, timeoutMs}.
 // Returns {promise, cancel}. The promise always settles: with parse()'s result or a failure().
 module.exports = function ask(options) {
     var cancel = null;
@@ -72,13 +71,18 @@ module.exports = function ask(options) {
         timer = setTimeout(function () { finish(failure('unreachable', sent, 'no answer in time')); }, options.timeoutMs || TIMEOUT_MS);
 
         var body = JSON.stringify({model: 'brave', stream: true, enable_citations: true,
-            safesearch: options.safeSearch ? 'strict' : 'off', language: options.language, country: COUNTRY[options.language],
+            safesearch: options.safeSearch ? 'strict' : 'off', language: options.language, country: options.country,
             messages: [{role: 'user', content: options.message}]});
-        var target = url.parse(ENDPOINT);
         try {
-            request = (options.transport || https).request({protocol: target.protocol, hostname: target.hostname, port: target.port,
-                path: target.path, method: 'POST', headers: {'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body),
-                    Accept: 'text/event-stream', 'x-subscription-token': options.key}}, answered);
+            request = (options.transport || https).request(Object.assign(url.parse(ENDPOINT), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Content-Length': Buffer.byteLength(body),
+                    Accept: 'text/event-stream',
+                    'x-subscription-token': options.key
+                }
+            }), answered);
         } catch (_) {
             finish(failure('bad-key', false, 'the key cannot be sent'));   // a character no header may hold
             return;

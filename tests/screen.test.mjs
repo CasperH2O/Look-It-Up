@@ -5,10 +5,14 @@ import { lib, flush, fakeViews, FakeBeSkill } from './helpers.mjs';
 const createScreen = lib('screen'), lines = lib('lines');
 const ANSWER = { ok: true, answer: 'Felipe VI.', hosts: ['x.org'], untrusted: true, notice: null };
 
-function setup({ fadeMs = 0, remove, add, problem = null, result = ANSWER, heard = { text: 'who is the king', failed: false }, silent, stopped, scene = true, own } = {}) {
+function setup({ fadeMs = 0, openMs = 200, say, remove, add, problem = null, result = ANSWER, heard = { text: 'who is the king', failed: false }, silent, stopped, scene = true, own } = {}) {
   const log = [], views = fakeViews({ remove, add }), hold = {}, hotword = new Set();
   const jibo = { face: { views, tween: { stop() {} } }, jetstream: { events: { hjHeard: { on: (fn) => hotword.add(fn), off: (fn) => hotword.delete(fn) } } }, embodied: { speech: {
-    speak(text) { log.push('say ' + text); return silent ? new Promise(() => {}) : Promise.resolve(stopped ? 'STOPPED' : 'SUCCEEDED'); },
+    speak(text) {
+      log.push('say ' + text);
+      if (say) return say(text);
+      return silent ? new Promise(() => {}) : Promise.resolve(stopped ? 'STOPPED' : 'SUCCEEDED');
+    },
     stop() { log.push('hush'); return Promise.resolve(); }
   } } };
   const picture = {};
@@ -22,7 +26,7 @@ function setup({ fadeMs = 0, remove, add, problem = null, result = ANSWER, heard
   } };
   const made = [], createInstance = () => { made.push(1); if (own === 'throws') throw Error('x'); return service; };
   const listen = () => ({ cancel: () => log.push('cancel listen'), promise: heard === 'never' ? new Promise((r) => { hold.heard = r; }) : Promise.resolve(heard) });
-  const Skill = createScreen(jibo, FakeBeSkill, { closeMs: 20, speakMs: 20, fadeMs, listen, createInstance, scene: scene ? () => picture : () => { throw Error('no PIXI'); } });
+  const Skill = createScreen(jibo, FakeBeSkill, { openMs, closeMs: 20, speakMs: 20, fadeMs, listen, createInstance, scene: scene ? () => picture : () => { throw Error('no PIXI'); } });
   return { skill: new Skill(), views, log, hold, hotword, made, service };
 }
 const close = (skill) => new Promise((resolve) => skill.close(resolve));
@@ -279,4 +283,36 @@ test('a picture that fails as it starts to fade still lets the skill close', asy
   skill.open(launch('who'));
   await flush();
   assert.deepEqual([hold.left, skill.exits], [1, 1]);
+});
+test('a view that never opens: the search stops and the skill leaves on its own', async () => {
+  const { skill, views, log, hotword } = setup({ add: 'never', result: 'never', openMs: 20 });
+  skill.open(launch('who'));
+  await new Promise((r) => setTimeout(r, 40));
+  assert.deepEqual([log, skill.exits, skill.session, hotword.size], [['ask en who', 'cancel ask'], 1, null, 0]);
+  assert.ok(await close(skill) instanceof Error, 'Be resets the face');
+  assert.deepEqual([skill.view, views.currentView, log.length], [null, null, 2]);
+});
+test('a view that opens after its time: nothing starts', async () => {
+  const { skill, views, log } = setup({ add: 'manual', result: 'never', openMs: 20 });
+  skill.open(launch('who'));
+  await new Promise((r) => setTimeout(r, 40));
+  views.opened();
+  await flush();
+  assert.deepEqual([log, skill.exits], [['ask en who', 'cancel ask'], 1]);
+});
+test('a speech that ends after its time does not take the end of the next one', async () => {
+  const pending = [];
+  const { skill, log } = setup({ result: 'never', say: () => new Promise((r) => pending.push(r)) });
+  skill.open(launch('who'));
+  await flush();
+  const session = skill.session;
+  assert.equal(await skill.speak(session, ''), false);
+  let second = null;
+  skill.speak(session, 'B').then((said) => { second = said; });
+  pending[0]('STOPPED');
+  await flush();
+  assert.equal(second, null);
+  await close(skill);
+  await flush();
+  assert.deepEqual([second, log.filter((line) => line === 'hush').length], [false, 2], 'the close still ends it');
 });

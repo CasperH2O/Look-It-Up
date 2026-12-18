@@ -22,8 +22,13 @@ module.exports = function createBudget(options) {
             var text = fs.readFileSync(file, 'utf8');
             if (text.length <= FILE_MAX) saved = JSON.parse(text) || {};
         } catch (_) { /* no file yet, or a broken one: start at zero */ }
-        return {day: String(saved.day || ''), count: Math.floor(amount(saved.count)), month: String(saved.month || ''),
-            spent: amount(saved.spent), warned: saved.warned === 'almost' || saved.warned === 'used' ? saved.warned : null};
+        return {
+            day: String(saved.day || ''),
+            count: Math.floor(amount(saved.count)),
+            month: String(saved.month || ''),
+            spent: amount(saved.spent),
+            warned: saved.warned === 'almost' || saved.warned === 'used' ? saved.warned : null
+        };
     }
     // Written beside and renamed, so a power cut never leaves half a file.
     function save() {
@@ -31,7 +36,10 @@ module.exports = function createBudget(options) {
             try { fs.mkdirSync(path.dirname(file)); } catch (error) { if (error.code !== 'EEXIST') throw error; }
             fs.writeFileSync(file + '.new', JSON.stringify(state));
             fs.renameSync(file + '.new', file);
-        } catch (error) { log.warn('usage not saved:', error && error.message || error); }
+        } catch (error) {
+            try { fs.unlinkSync(file + '.new'); } catch (_) {}
+            log.warn('usage not saved:', error && error.message || error);
+        }
     }
     function roll() {
         var day = options.today(), month = day.slice(0, 7);
@@ -45,7 +53,6 @@ module.exports = function createBudget(options) {
     }
     return {
         askedToday: function () { roll(); return state.count; },
-        spentThisMonth: function () { roll(); return state.spent; },
         // One question that Brave answered or may charge for; cost in dollars, or null when unknown.
         record: function (cost) {
             roll();

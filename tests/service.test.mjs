@@ -24,13 +24,13 @@ function setup({ settings = {}, answer = async () => FOUND, cacheMs } = {}) {
 test('an answer: cut for speech, marked as untrusted data, with its source hosts', async () => {
   const { api, sent } = setup();
   assert.deepEqual(await api.ask({ question: 'who?' }), { ok: true, answer: 'Felipe VI.', hosts: ['example.org'], untrusted: true, notice: null });
-  assert.equal(sent[0].language, 'en');
+  assert.deepEqual([sent[0].language, sent[0].country], ['en', 'us']);
   assert.match(sent[0].message, /\n\nQuestion: who\?\n\n/);
 });
 test('without a key nothing is sent', async () => {
   const { api, sent } = setup({ settings: { apiKey: '' } });
   assert.equal(api.problem(), 'no-key');
-  assert.deepEqual(await api.ask({ question: 'who?' }), { ok: false, problem: 'no-key', line: lines.PROBLEMS['no-key'].spoken });
+  assert.deepEqual(await api.ask({ question: 'who?' }), { ok: false, problem: 'no-key' });
   assert.equal(sent.length, 0);
 });
 test('the daily limit counts questions sent; a cached answer still comes', async () => {
@@ -49,10 +49,10 @@ test('the question is cleaned and an empty one is not sent', async () => {
   assert.equal((await api.ask()).problem, 'no-question');
   await api.ask({ question: 'who\n' + 'x '.repeat(400), language: 'fr' });
   assert.ok(sent[0].message.split('Question: ')[1].split('\n')[0].length <= 300);
-  assert.equal(sent[0].language, 'fr');
+  assert.deepEqual([sent[0].language, sent[0].country], ['fr', 'fr']);
   assert.match(sent[0].message, /^Answer in French,/);
-  await api.ask({ question: 'who', language: 'xx' });
-  assert.equal(sent[1].language, 'en');
+  for (const language of ['xx', 'constructor']) await api.ask({ question: 'who ' + language, language });
+  assert.deepEqual(sent.slice(1).map((s) => [s.language, s.country]), [['en', 'us'], ['en', 'us']]);
 });
 test('no text is "no solid answer"; an answer without sources is given with no hosts; both counted, not cached', async () => {
   for (const [found, problem, answer] of [[{ ...FOUND, text: '' }, 'nothing-found', undefined], [{ ...FOUND, hosts: [] }, undefined, 'Felipe VI.']]) {

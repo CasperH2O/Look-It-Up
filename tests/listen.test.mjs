@@ -21,12 +21,13 @@ test('the words that were heard', async () => {
   assert.deepEqual(await listen(jibo, quiet).promise, { text: 'who is the king', failed: false });
   assert.equal(calls.options.sosTimeout, 8);
 });
-test('silence is not a failure; a long or cut-off sentence still counts', () => {
-  assert.deepEqual(listen.heard(said('', 'SOS_TIMEOUT')), { text: '', failed: false });
-  for (const note of ['GARBAGE', 'MAX_SPEECH_TIMEOUT', 'FAST_EOS']) assert.equal(listen.heard(said('a long one', note)).text, 'a long one');
-  assert.deepEqual(listen.heard({ status: 'INTERRUPTED' }), { text: '', failed: false });
-  assert.deepEqual(listen.heard({ status: 'FAILED', message: 'no hub' }), { text: '', failed: true });
-  assert.deepEqual(listen.heard(undefined), { text: '', failed: true });
+test('silence is not a failure; a long or cut-off sentence still counts', async () => {
+  const heard = (result) => listen(setup({ result }).jibo, quiet).promise;
+  assert.deepEqual(await heard(said('', 'SOS_TIMEOUT')), { text: '', failed: false });
+  for (const note of ['GARBAGE', 'MAX_SPEECH_TIMEOUT', 'FAST_EOS']) assert.equal((await heard(said('a long one', note))).text, 'a long one');
+  assert.deepEqual(await heard({ status: 'INTERRUPTED' }), { text: '', failed: false });
+  assert.deepEqual(await heard({ status: 'FAILED', message: 'no hub' }), { text: '', failed: true });
+  assert.deepEqual(await heard(undefined), { text: '', failed: true });
 });
 test('a speech service that refuses or never answers', async () => {
   assert.deepEqual(await listen(setup({ refuses: true }).jibo, quiet).promise, { text: '', failed: true });

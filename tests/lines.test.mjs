@@ -5,13 +5,13 @@ import { lib } from './helpers.mjs';
 const lines = lib('lines'), layout = lib('layout');
 
 test('Markdown, links, source numbers and dashes are not spoken', () => {
-  assert.equal(lines.plain('## Answer\n- The **king** is [Felipe](https://x.org) [1][2].\n* See https://a.b/c.'), 'Answer The king is Felipe. See');
-  assert.equal(lines.plain('From 1939\u20131975 \u2014 a long time \u201cindeed\u201d.'), 'From 1939 to 1975, a long time indeed.');
+  assert.equal(lines.forSpeech('## Answer\n- The **king** is [Felipe](https://x.org) [1][2].\n* See https://a.b/c.'), 'Answer The king is Felipe. See');
+  assert.equal(lines.forSpeech('From 1939\u20131975 \u2014 a long time \u201cindeed\u201d.'), 'From 1939 to 1975, a long time indeed.');
 });
 test('list numbers go, a number that is the answer stays', () => {
-  assert.equal(lines.plain('1. Flour.\n2. Milk.'), 'Flour. Milk.');
-  assert.equal(lines.plain('1945. The war ended that year.'), '1945. The war ended that year.');
-  assert.equal(lines.plain('It is ~50 km.'), 'It is about 50 km.');
+  assert.equal(lines.forSpeech('1. Flour.\n2. Milk.'), 'Flour. Milk.');
+  assert.equal(lines.forSpeech('1945. The war ended that year.'), '1945. The war ended that year.');
+  assert.equal(lines.forSpeech('It is ~50 km.'), 'It is about 50 km.');
 });
 test('symbols become words of the answer\'s language', () => {
   assert.equal(lines.forSpeech('~50 mensen & 10\u201320 honden.', 'nl'), 'ongeveer 50 mensen en 10 tot 20 honden.');
@@ -33,7 +33,7 @@ test('never longer than the cap, also with one endless sentence', () => {
   assert.equal(lines.forSpeech(' \n'), '');
 });
 test('nothing is left that Jibo\'s speech would read as markup', () => {
-  assert.equal(lines.plain('AT&T says 3 < 4, <b>5 > 4</b> {x} [y].'), 'AT and T says 3 less than 4, 5 more than 4 x y.');
+  assert.equal(lines.forSpeech('AT&T says 3 < 4, <b>5 > 4</b> {x} [y].'), 'AT and T says 3 less than 4, 5 more than 4 x y.');
 });
 test('the instruction asks for a brief answer and for doubt, and holds the question', () => {
   const message = lines.withInstruction('who?');
